@@ -58,6 +58,13 @@ Yeni adresi Supabase panelinde **Authentication → URL Configuration → Redire
 - Support konularını tüm roller görür; yalnızca **Sipariş + Support** ve **Yönetici** düzenler. Mail kayıtlarını yalnızca yönetici değiştirebilir, notu yazan kişi kendi notunu silebilir.
 - `support_merge(keep, drops[])`: aynı müşterinin aynı ürün için açılmış konularını tek konuda toplar; eski konuların özeti ve çözümü not olarak kalır. Konu sayfasında "Bu müşterinin destek geçmişi" listesi ve "Buraya birleştir" düğmesi var.
 
+## Web sohbetleri (yardım sayfası)
+
+acrome.com/support yardım sayfasındaki müşteri sohbetleri **Support → Web sohbetleri** altında. Veriler ayrı Supabase projesinde (`acrome-customer-support`); sayfa oradaki `chat` fonksiyonuna kullanıcının ERP oturum anahtarıyla (`x-erp-jwt`) bağlanır, sunucu ERP'ye sorarak **Support** veya **Yönetici** rolünü doğrular. Adres ve publishable anahtar `config.js` içinde (`helpChatUrl`, `helpChatKey`).
+
+- Müşteriler yardım sayfasına sipariş numarasıyla girer. `public.support_check_order(p_key, p_token)` (salt okunur, `sql/2026-11-30_yardim_sayfasi_siparis_kontrol.sql`) yalnız Kazanıldı aşamasındaki siparişin numarasını ve ürün kodlarını döndürür; müşteri adı ve tutar dönmez. Paylaşılan anahtar `support_link.config` tablosunda (API'den erişilemez). Geri alma: `..._geri.sql`.
+- Liste 10 sn, açık sohbet 4 sn'de bir yenilenir; menüdeki sayaç dakikada bir güncellenir.
+
 ## RMA modülü
 
 | Tablo | İçerik |
