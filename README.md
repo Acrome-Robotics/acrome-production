@@ -64,6 +64,7 @@ acrome.com/support yardım sayfasındaki müşteri sohbetleri **Support → Web 
 
 - Müşteriler yardım sayfasına sipariş numarasıyla girer. `public.support_check_order(p_key, p_token)` (salt okunur, `sql/2026-11-30_yardim_sayfasi_siparis_kontrol.sql`) yalnız Kazanıldı aşamasındaki siparişin numarasını ve ürün kodlarını döndürür; müşteri adı ve tutar dönmez. Paylaşılan anahtar `support_link.config` tablosunda (API'den erişilemez). Geri alma: `..._geri.sql`.
 - Liste 10 sn, açık sohbet 4 sn'de bir yenilenir; menüdeki sayaç dakikada bir güncellenir.
+- Müşteri sayfası: `help.html` (girişsiz, tek dosya; ERP koduna bağlı değil). Müşteriye giden link: `https://acrome-robotics.github.io/acrome-production/help.html?code=<sipariş no>&product=<ürün kodu>`. Webflow'a eklenmez.
 
 ## RMA modülü
 
