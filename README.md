@@ -63,7 +63,9 @@ Yeni adresi Supabase panelinde **Authentication → URL Configuration → Redire
 acrome.com/support yardım sayfasındaki müşteri sohbetleri **Support → Web sohbetleri** altında. Veriler ayrı Supabase projesinde (`acrome-customer-support`); sayfa oradaki `chat` fonksiyonuna kullanıcının ERP oturum anahtarıyla (`x-erp-jwt`) bağlanır, sunucu ERP'ye sorarak **Support** veya **Yönetici** rolünü doğrular. Adres ve publishable anahtar `config.js` içinde (`helpChatUrl`, `helpChatKey`).
 
 - Müşteriler yardım sayfasına sipariş numarasıyla girer. `public.support_check_order(p_key, p_token)` (salt okunur, `sql/2026-11-30_yardim_sayfasi_siparis_kontrol.sql`) yalnız Kazanıldı aşamasındaki siparişin numarasını ve ürün kodlarını döndürür; müşteri adı ve tutar dönmez. Paylaşılan anahtar `support_link.config` tablosunda (API'den erişilemez). Geri alma: `..._geri.sql`.
-- Liste 10 sn, açık sohbet 4 sn'de bir yenilenir; menüdeki sayaç dakikada bir güncellenir.
+- Liste 10 sn, açık sohbet 4 sn'de bir yenilenir.
+- Bildirim: ERP'nin herhangi bir sayfası açıkken 20 sn'de bir kontrol edilir. Bir sohbet mühendis beklemeye düşünce veya bekleyen/canlı bir sohbete müşteri yeni mesaj yazınca kısa bir ses çalar, sayfada uyarı çıkar ve (izin verildiyse) masaüstü bildirimi gelir; bildirime tıklayınca sohbet açılır. Masaüstü bildirimi izni Web sohbetleri sayfasındaki **Masaüstü bildirimlerini aç** düğmesiyle verilir (her tarayıcıda bir kez). Asistanın cevapladığı sohbetler bildirim üretmez.
+- Menüdeki sayaç ve sekme başlığındaki `(n)`: mühendis bekleyen sohbetler + bu cihazda açılmamış yeni müşteri mesajı olan canlı sohbetler. Listede bu sohbetlerde **yeni mesaj** etiketi görünür; sohbeti açınca okunmuş sayılır (cihaz başına, `localStorage` `wc_seen`).
 - Müşteri sayfası: `help.html` (girişsiz, tek dosya; ERP koduna bağlı değil). Müşteriye giden link: `https://acrome-robotics.github.io/acrome-production/help.html?code=<sipariş no>&product=<ürün kodu>`. Webflow'a eklenmez.
 
 ## RMA modülü

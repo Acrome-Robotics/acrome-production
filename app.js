@@ -3117,19 +3117,62 @@ async function wcCall(action, body = {}){
   if (!r.ok) throw new Error(j.error || 'Web sohbet servisi yanıt vermedi (' + r.status + ')');
   return j;
 }
+// Okunmamış: bu cihazda sohbeti en son açtığınızdan beri müşteri yeni mesaj yazdı (customer_msgs sayacı arttı)
+const WC_SEEN_KEY = 'wc_seen';
+const wcSeen = () => { try { return JSON.parse(localStorage.getItem(WC_SEEN_KEY) || '{}'); } catch { return {}; } };
+function wcMarkSeen(c){ const s = wcSeen(); if (s[c.id] === (c.customer_msgs || 0)) return; s[c.id] = c.customer_msgs || 0;
+  if (WC.convs) { const ids = new Set(WC.convs.map(x => x.id)); Object.keys(s).forEach(k => { if (!ids.has(k)) delete s[k]; }); }
+  try { localStorage.setItem(WC_SEEN_KEY, JSON.stringify(s)); } catch {} wcBadge(); }
+const wcUnread = (c, seen = wcSeen()) => !c.archived_at && (c.status === 'waiting' || c.status === 'human') && (c.customer_msgs || 0) > (seen[c.id] ?? 0);
+// ilgilenilmesi gerekenler: mühendis bekleyenler + okunmamış mesajı olan canlı sohbetler (menü sayacı ve sekme başlığı)
+const wcAttention = () => { const seen = wcSeen(); return (WC.convs || []).filter(c => !c.archived_at && (c.status === 'waiting' || wcUnread(c, seen))).length; };
+let wcTitle = null;
+function wcBadge(){
+  WC.waiting = wcAttention();
+  const el = document.querySelector('.nav a[href="#/web-sohbet"] .count');
+  if (el) { el.textContent = WC.waiting || ''; el.classList.toggle('hot', !!WC.waiting); }
+  if (wcTitle === null) wcTitle = document.title.replace(/^\(\d+\) /, '');
+  document.title = (WC.waiting ? `(${WC.waiting}) ` : '') + wcTitle;
+}
+// kısa "ding" (tarayıcı, sayfaya en az bir kez tıklanmadan ses çalmaya izin vermeyebilir)
+function wcDing(){ try { const a = new (window.AudioContext || window.webkitAudioContext)(), t = a.currentTime;
+  [[880, 0], [1320, 0.12]].forEach(([f, d]) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = f; o.connect(g); g.connect(a.destination);
+    g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.2, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.25); o.start(t + d); o.stop(t + d + 0.3); });
+  setTimeout(() => a.close(), 800); } catch {} }
+// masaüstü bildirimi (izin Web sohbetleri sayfasındaki düğmeyle verilir); tıklayınca sohbet açılır
+function wcDesktop(c, text){
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  try { const n = new Notification(text, { body:[c.customer_name || 'Müşteri', WC_PRODUCTS[c.product] || '', c.access_code || ''].filter(Boolean).join(' · '),
+      tag:'wc-' + c.id + '-' + (c.customer_msgs || 0) + '-' + c.status, icon:'app-icon-192.png' });   // aynı olay birden çok sekmede tek bildirim
+    n.onclick = () => { window.focus(); location.hash = '#/web-sohbet/' + c.id; n.close(); }; } catch {}
+}
+// iki yükleme arasında ne değişti: yeni bekleyen sohbet veya bekleyen/canlı sohbete yeni müşteri mesajı
+function wcEvents(prev, convs){
+  if (!prev) return [];
+  const ev = [];
+  convs.forEach(c => { if (c.archived_at || location.hash === '#/web-sohbet/' + c.id) return; const p = prev.get(c.id);
+    if (c.status === 'waiting' && (!p || p.status !== 'waiting')) ev.push([c, c.kind === 'installation' ? 'Yeni kurulum randevusu talebi' : 'Bir müşteri mühendis bekliyor']);
+    else if ((c.status === 'waiting' || c.status === 'human') && p && (c.customer_msgs || 0) > p.msgs) ev.push([c, 'Web sohbetinde yeni müşteri mesajı']); });
+  return ev;
+}
 async function wcLoad(){
   try { const j = await wcCall('erp_list'); WC.convs = j.convs || []; WC.err = null; }
   catch (e) { WC.err = e.message; WC.convs = WC.convs || []; }
-  const before = WC.waiting;
-  WC.waiting = WC.convs.filter(c => c.status === 'waiting' && !c.archived_at).length;
-  return WC.waiting > before;
+  if (!WC.err) {
+    // bu cihazda ilk kez: mevcut sohbetler okunmuş sayılır, yalnız bundan sonra gelenler "yeni" olur
+    if (localStorage.getItem(WC_SEEN_KEY) === null) try { localStorage.setItem(WC_SEEN_KEY, JSON.stringify(Object.fromEntries(WC.convs.map(c => [c.id, c.customer_msgs || 0])))); } catch {}
+    const ev = wcEvents(WC.prev, WC.convs);
+    WC.prev = new Map(WC.convs.map(c => [c.id, { status:c.status, msgs:c.customer_msgs || 0 }]));
+    if (ev.length) { wcDing(); ev.slice(0, 3).forEach(([c, t]) => wcDesktop(c, t));
+      toast(ev.length === 1 ? `${ev[0][1]}: ${ev[0][0].customer_name || 'müşteri'}` : `Web sohbetlerinde ${ev.length} yeni gelişme`); }
+  }
+  wcBadge();
 }
 // sayfadan çıkınca yenileme durur
 function wcPoll(hashRe, fn, ms){ clearTimeout(WC.timer); WC.timer = setTimeout(async () => { if (!hashRe.test(location.hash)) return; try { await fn(); } catch {} wcPoll(hashRe, fn, ms); }, ms); }
-// menüdeki "Web sohbetleri" sayacı: dakikada bir, yeni bekleyen olursa bildirim
+// arka planda 20 saniyede bir: menü sayacı, sekme başlığı ve bildirimler (ERP'nin herhangi bir sayfası açıkken)
 let wcBg = null;
-function wcBackground(){ if (wcBg || !canWc()) return; wcLoad();
-  wcBg = setInterval(async () => { if (await wcLoad()) toast('Web sohbetinde bir müşteri mühendis bekliyor'); }, 60e3); }
+function wcBackground(){ if (wcBg || !canWc()) return; wcLoad(); wcBg = setInterval(wcLoad, 20e3); }
 
 async function viewWebChats(){
   shell('web-sohbet', `<div class="empty">Yükleniyor…</div>`);
@@ -3140,11 +3183,11 @@ async function viewWebChats(){
   const draw = () => {
     const C = WC.convs || [];
     const n = k => C.filter(c => inTab(c, k)).length;
-    const rows = C.filter(c => inTab(c, WC.tab));
+    const rows = C.filter(c => inTab(c, WC.tab)), seen = wcSeen();
     q('#wcseg').innerHTML = Object.entries(tabs).map(([k, v]) => `<button data-wt="${k}" class="${k === WC.tab ? 'on' : ''}">${v} <span class="sub">${n(k)}</span></button>`).join('');
     qa('#wcseg button').forEach(b => b.onclick = () => { WC.tab = b.dataset.wt; draw(); });
     q('#wctbl').innerHTML = rows.length ? `<table><thead><tr><th class="nosort">Müşteri</th><th class="nosort">Sipariş</th><th class="nosort">Ürün</th><th class="nosort">Ülke</th><th class="nosort">Durum</th><th class="nosort">Devir nedeni</th><th class="nosort">Son mesaj</th><th class="nosort"></th></tr></thead><tbody>
-      ${rows.map(c => `<tr data-wid="${esc(c.id)}"><td><b style="font-weight:600">${esc(c.customer_name || 'İsimsiz ziyaretçi')}</b>${c.kind === 'installation' ? ' <span class="pill sp-high">Kurulum</span>' : ''}<div class="sub">${esc([c.organization, c.customer_email].filter(Boolean).join(' · '))}</div></td>
+      ${rows.map(c => `<tr data-wid="${esc(c.id)}"><td><b style="font-weight:600">${esc(c.customer_name || 'İsimsiz ziyaretçi')}</b>${c.kind === 'installation' ? ' <span class="pill sp-high">Kurulum</span>' : ''}${wcUnread(c, seen) ? ' <span class="pill sp-ours">yeni mesaj</span>' : ''}<div class="sub">${esc([c.organization, c.customer_email].filter(Boolean).join(' · '))}</div></td>
         <td class="mono">${esc(c.access_code || '—')}</td><td>${esc(WC_PRODUCTS[c.product] || c.product || '—')}</td><td>${esc(c.country ? ctryName(c.country) : '—')}</td>
         <td>${wcPill(c.status)}${c.assigned_to ? `<div class="sub">${esc(c.assigned_to)}</div>` : ''}${c.case_saved ? '<div class="sub">vaka kaydedildi</div>' : ''}</td>
         <td><div class="sub clamp">${esc(wcReason(c.handoff_reason))}</div></td><td style="white-space:nowrap">${wcAgo(c.last_message_at)}</td>
@@ -3162,9 +3205,15 @@ async function viewWebChats(){
     if (q('#wcarch')) q('#wcarch').onclick = async () => { if (!confirm(nClosed + ' kapanmış sohbet arşivlensin mi? Arşiv sekmesinde durmaya devam ederler.')) return;
       try { const r = await wcCall('erp_archive_closed'); toast(r.archived + ' sohbet arşivlendi'); await wcLoad(); draw(); } catch (er) { toast(er.message, true); } };
     q('#wcerr').innerHTML = WC.err ? `<div class="banner">Web sohbetleri okunamadı: ${esc(WC.err)}</div>` : '';
+    const np = 'Notification' in window ? Notification.permission : 'none';
+    q('#wcnotif').innerHTML = np === 'default' ? '<button class="btn" id="wcnon">Masaüstü bildirimlerini aç</button>'
+      : np === 'denied' ? '<span class="sub" title="Tarayıcının adres çubuğundaki kilit simgesinden bu site için bildirimlere izin verin">Masaüstü bildirimleri tarayıcıda engelli</span>'
+      : np === 'granted' ? '<span class="sub">Masaüstü bildirimleri açık</span>' : '';
+    if (q('#wcnon')) q('#wcnon').onclick = async () => { const r = await Notification.requestPermission();
+      if (r === 'granted') { toast('Masaüstü bildirimleri açıldı'); wcDing(); new Notification('Acrome ERP', { body:'Web sohbetlerinde yeni mesaj olunca böyle haber vereceğiz.', icon:'app-icon-192.png' }); } draw(); };
   };
-  shell('web-sohbet', `<div class="pagehead"><div><h1>Web sohbetleri</h1><p class="lede">acrome.com/support yardım sayfasındaki müşteri sohbetleri. Asistan önce kılavuzlardan cevap verir; bilemediğinde veya müşteri isteyince sohbet <b>Bekleyen</b> sekmesine düşer. Liste 10 saniyede bir yenilenir.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="#/web-sohbet-kodlar">Sipariş numaraları</a></div></div>
+  shell('web-sohbet', `<div class="pagehead"><div><h1>Web sohbetleri</h1><p class="lede">acrome.com/support yardım sayfasındaki müşteri sohbetleri. Asistan önce kılavuzlardan cevap verir; bilemediğinde veya müşteri isteyince sohbet <b>Bekleyen</b> sekmesine düşer. Liste 10 saniyede bir yenilenir. ERP'nin herhangi bir sayfası açıkken yeni bekleyen sohbet veya müşteri mesajı gelince ses, bildirim ve menüde sayaç çıkar.</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span id="wcnotif"></span><a class="btn" href="#/web-sohbet-kodlar">Sipariş numaraları</a></div></div>
     <div id="wcerr"></div><div class="toolbar"><div class="seg" id="wcseg"></div><span id="wcbulk"></span></div><div id="wctbl"></div>`);
   draw();
   wcPoll(/^#\/web-sohbet\/?$/, async () => { await wcLoad(); draw(); }, 10e3);
@@ -3205,7 +3254,7 @@ async function viewWebChat(id){
     q('#wccase').onclick = openCase;
   };
   const refresh = async () => { const r = await wcCall('erp_get', { id }); const was = c.status + c.case_saved + c.assigned_to + c.archived_at; c = r.conv;
-    if (was !== c.status + c.case_saved + c.assigned_to + c.archived_at) head(); addMsgs(r.messages); };
+    if (was !== c.status + c.case_saved + c.assigned_to + c.archived_at) head(); addMsgs(r.messages); if (location.hash === '#/web-sohbet/' + id) wcMarkSeen(c); };
   const openCase = async () => {
     const dlg = q('#wcdlg'); q('#wcderr').textContent = ''; ['wct','wcs','wcc','wcf'].forEach(k => q('#' + k).value = '');
     q('#wcp').value = c.product && c.product !== 'OTHER' ? c.product : ''; q('#wcf').placeholder = 'Asistan sohbetten taslak hazırlıyor…'; q('#wcsave').disabled = true; dlg.showModal();
@@ -3229,7 +3278,7 @@ async function viewWebChat(id){
       <label class="f">Çözüm<textarea id="wcf" rows="6"></textarea></label>
       <p class="err" id="wcderr" style="color:var(--red)"></p>
       <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" type="button" id="wccancel">Vazgeç</button><button class="btn primary" type="button" id="wcsave">Kaydet</button></div></form></dialog>`);
-  head(); addMsgs(d.messages);
+  head(); addMsgs(d.messages); wcMarkSeen(c);
   q('#wccancel').onclick = () => q('#wcdlg').close();
   q('#wcsave').onclick = async () => {
     const row = { id, product_code:q('#wcp').value, title:q('#wct').value.trim(), symptom:q('#wcs').value.trim(), cause:q('#wcc').value.trim(), fix:q('#wcf').value.trim() };
