@@ -77,6 +77,12 @@
 #acr-support .hand{padding:12px 14px;border-top:1px solid var(--line);background:#fff8f0}
 #acr-support .hand .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #acr-support .welcome{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:14px}
+#acr-support .pf .attach{padding:8px 11px;font-size:18px;line-height:1}
+#acr-support .thumbs{display:flex;gap:8px;flex-wrap:wrap;padding:0 0 8px}
+#acr-support .thumbs span{position:relative}
+#acr-support .thumbs img{width:56px;height:56px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
+#acr-support .thumbs button{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:0;background:var(--ink);color:#fff;font-size:13px;line-height:20px;padding:0;cursor:pointer}
+#acr-support .m .ph{display:block;max-width:100%;max-height:240px;border-radius:8px;margin-top:6px}
 #acr-support .gate{max-width:520px}
 #acr-support .gate .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media(max-width:520px){#acr-support .gate .two{grid-template-columns:1fr}}
@@ -160,7 +166,10 @@
     <div class="welcome" id="acr-welcome"><span id="acr-wtext">Hi! Ask anything about installing or using your Acrome system. Pick your product at the top of the page so the answers fit your setup.</span> You can also <button class="linkbtn" type="button" data-hand>talk to a person</button>.</div>
   </div>
   <div class="pf">
+    <div class="thumbs" id="acr-thumbs" hidden></div>
     <form id="acr-form">
+      <button class="btn ghost attach" type="button" id="acr-attach" aria-label="Attach photos" title="Attach photos (up to 3)">&#128247;</button>
+      <input type="file" id="acr-file" accept="image/*" multiple hidden>
       <textarea id="acr-input" placeholder="Type your question..." maxlength="3000" aria-label="Message"></textarea>
       <button class="btn" type="submit" id="acr-send">Send</button>
     </form>
@@ -343,7 +352,8 @@
       var d = document.createElement("div");
       d.className = "m " + m.role;
       var who = m.role === "bot" ? "Acrome Assistant" : m.role === "agent" ? (m.author || "Acrome engineer") + " · Acrome" : "";
-      var html = (who ? '<span class="who">' + esc(who) + "</span>" : "") + fmt(m.content, m.sources);
+      var html = (who ? '<span class="who">' + esc(who) + "</span>" : "") + fmt(m.content, m.sources) +
+        (m.attachments || []).map(function (a) { return a.url ? '<a href="' + esc(a.url) + '" target="_blank" rel="noopener"><img class="ph" alt="Photo" src="' + esc(a.url) + '"></a>' : ""; }).join("");
       if (m.sources && m.sources.length) {
         html += '<div class="src">' + m.sources.map(function (s) {
           return '<a href="' + esc(s.url) + (s.page ? "#page=" + s.page : "") + '" target="_blank" rel="noopener">[' + s.n + "] " + esc(s.title) + (s.page ? ", p. " + s.page : "") + "</a>";
@@ -391,14 +401,63 @@
     for (var k in extra) b[k] = extra[k];
     return call(b).then(function (r) { conv = { id: r.id, secret: r.secret, product: product(), lastId: 0 }; save(); return r; });
   }
+  // ---------- photos: shrunk in the browser (max 1600 px, JPEG; this also drops location data), up to 3 per message
+  var pending = [];
+  function sysMsg(t) { var d = document.createElement("div"); d.className = "m system"; d.textContent = t; $("acr-msgs").appendChild(d); $("acr-msgs").scrollTop = 1e9; }
+  function shrink(file) {
+    return new Promise(function (res, rej) {
+      var img = new Image(), u = URL.createObjectURL(file);
+      img.onload = function () {
+        var k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+        c.toBlob(function (b) { if (b) res(b); else rej(new Error("Couldn't read that photo.")); }, "image/jpeg", 0.85);
+      };
+      img.onerror = function () { URL.revokeObjectURL(u); rej(new Error("Couldn't read that photo. Please use a JPEG or PNG image.")); };
+      img.src = u;
+    });
+  }
+  function renderThumbs() {
+    var t = $("acr-thumbs"); t.hidden = !pending.length;
+    t.innerHTML = pending.map(function (p, i) { return '<span><img alt="" src="' + p.url + '"><button type="button" data-rm="' + i + '" aria-label="Remove photo">&times;</button></span>'; }).join("");
+    t.querySelectorAll("[data-rm]").forEach(function (b) { b.onclick = function () { var i = +b.dataset.rm; URL.revokeObjectURL(pending[i].url); pending.splice(i, 1); renderThumbs(); }; });
+  }
+  function uploadAll(photos) {
+    return photos.reduce(function (pr, p) {
+      return pr.then(function (out) {
+        return call({ action: "upload_url", id: conv.id, secret: conv.secret, type: "image/jpeg" }).then(function (u) {
+          return fetch(u.url, { method: "PUT", headers: { "Content-Type": "image/jpeg", "x-upsert": "false" }, body: p.blob }).then(function (r) {
+            if (!r.ok) throw new Error("Photo upload failed (" + r.status + ")");
+            out.push({ path: u.path }); return out;
+          });
+        });
+      });
+    }, Promise.resolve([]));
+  }
+  $("acr-attach").addEventListener("click", function () { $("acr-file").click(); });
+  $("acr-file").addEventListener("change", function () {
+    var files = [].slice.call(this.files || []); this.value = "";
+    if (pending.length + files.length > 3) sysMsg("You can attach up to 3 photos per message.");
+    files.slice(0, Math.max(0, 3 - pending.length)).forEach(function (f) {
+      shrink(f).then(function (b) { if (pending.length >= 3) return; pending.push({ blob: b, url: URL.createObjectURL(b) }); renderThumbs(); })
+        .catch(function (e) { sysMsg(e.message); });
+    });
+  });
+
   function send(text) {
+    var photos = pending.slice(); pending = []; renderThumbs();
     busy = true; $("acr-send").disabled = true;
     $("acr-welcome").hidden = true;
-    var tmp = document.createElement("div"); tmp.className = "m customer"; tmp.id = "acr-pending"; tmp.innerHTML = fmt(text); $("acr-msgs").appendChild(tmp);
+    var tmp = document.createElement("div"); tmp.className = "m customer"; tmp.id = "acr-pending";
+    tmp.innerHTML = fmt(text) + photos.map(function (p) { return '<img class="ph" alt="" src="' + p.url + '">'; }).join("") + (photos.length ? '<span class="who" style="color:#fff;opacity:.7">Uploading...</span>' : "");
+    $("acr-msgs").appendChild(tmp);
     if (status === "bot") typing(true);
     $("acr-msgs").scrollTop = 1e9;
-    var req = conv ? call({ action: "send", id: conv.id, secret: conv.secret, text: text, after: lastId })
-                   : startConv({ text: text });
+    var req = !photos.length
+      ? (conv ? call({ action: "send", id: conv.id, secret: conv.secret, text: text, after: lastId }) : startConv({ text: text }))
+      : (conv ? Promise.resolve() : startConv({}))
+          .then(function () { return uploadAll(photos); })
+          .then(function (att) { return call({ action: "send", id: conv.id, secret: conv.secret, text: text, attachments: att, after: lastId }); });
     return req.then(function (r) {
       var p = $("acr-pending"); if (p) p.remove();
       typing(false); setStatus(r.status); addMsgs(r.messages);
@@ -406,6 +465,7 @@
       typing(false);
       var p = $("acr-pending"); if (p) { p.id = ""; p.style.opacity = ".6"; }
       var d = document.createElement("div"); d.className = "m system"; d.textContent = "Couldn't send: " + e.message; $("acr-msgs").appendChild(d);
+      if (photos.length) { pending = photos.concat(pending).slice(0, 3); renderThumbs(); }
     }).finally(function () { busy = false; $("acr-send").disabled = false; schedulePoll(); });
   }
 
@@ -414,7 +474,7 @@
   $("acr-form").addEventListener("submit", function (e) {
     e.preventDefault();
     var t = $("acr-input").value.trim();
-    if (!t || busy) return;
+    if ((!t && !pending.length) || busy) return;
     $("acr-input").value = "";
     send(t);
   });

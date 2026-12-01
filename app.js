@@ -3100,6 +3100,9 @@ const WC_REASON = { "assistant not available for the customer's region":'Asistan
   'assistant busy (free quota used up)':'Asistan meşgul (ücretsiz kota doldu)', 'assistant error':'Asistan hata verdi', 'customer asked for a person':'Müşteri bir mühendisle görüşmek istedi',
   'installation session request':'Kurulum randevusu talebi' };
 const wcReason = r => WC_REASON[r] || r || '';
+// müşterinin eklediği fotoğraflar (özel depoda; bağlantı 24 saat geçerli, sayfa yenilenince yenisi gelir)
+const wcPhotos = m => (m.attachments || []).filter(a => a.url).length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${(m.attachments || []).filter(a => a.url).map(a =>
+  `<a href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener" title="Tam boyut aç"><img src="${esc(safeUrl(a.url))}" alt="Müşteri fotoğrafı" loading="lazy" style="display:block;max-width:260px;max-height:260px;border-radius:6px;border:1px solid var(--line)"></a>`).join('')}</div>` : '';
 const wcPill = st => `<span class="pill ${WC_CLS[st] || ''}">${WC_STATUS[st] || esc(st)}</span>`;
 const WC = { convs:null, waiting:0, tab:'waiting', timer:null, err:null };
 const canWc = () => can('support','admin') && !!(window.APP_CONFIG && APP_CONFIG.helpChatUrl);
@@ -3178,7 +3181,7 @@ async function viewWebChat(id){
     const who = m.role === 'customer' ? (c.customer_name || 'Müşteri') : m.role === 'bot' ? 'Asistan' : (m.author || 'Acrome');
     const cls = m.role === 'customer' ? 'msg-in' : m.role === 'agent' ? 'msg-out' : 'msg-internal';
     const src = (m.sources || []).length ? `<div class="sub" style="margin-top:6px">${m.sources.map(s => `<a href="${esc(safeUrl(s.url))}${s.page ? '#page=' + s.page : ''}" target="_blank" rel="noopener">[${s.n}] ${esc(s.title)}${s.page ? ', s.' + s.page : ''}</a>`).join(' · ')}</div>` : '';
-    return `<div class="msg ${cls}" data-mid="${m.id}"><header><span class="who">${esc(who)}</span><span class="when">${new Date(m.created_at).toLocaleString('tr-TR', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' })}</span></header><div class="body">${esc(m.content)}</div>${src}</div>`;
+    return `<div class="msg ${cls}" data-mid="${m.id}"><header><span class="who">${esc(who)}</span><span class="when">${new Date(m.created_at).toLocaleString('tr-TR', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' })}</span></header>${m.content ? `<div class="body">${esc(m.content)}</div>` : ''}${wcPhotos(m)}${src}</div>`;
   };
   const addMsgs = list => { const box = q('#wcmsgs'); if (!box) return; let added = false;
     (list || []).forEach(m => { if (m.id <= last) return; last = m.id; box.insertAdjacentHTML('beforeend', msgHtml(m)); added = true; });
