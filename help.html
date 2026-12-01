@@ -94,15 +94,20 @@
 
 <div class="card gate" id="acr-gate" hidden>
   <h2>Sign in with your order number</h2>
-  <p class="muted">Use the order (PO) number from your email from Acrome. Everyone at your institution can use the same number.</p>
+  <p class="muted">Use the order (PO) number from your email from Acrome. Everyone at your institution can use the same number. Been here before? Your order number and email are enough.</p>
   <form id="acr-gform" novalidate>
-    <div class="field"><label for="acr-gcode">Order number</label><input id="acr-gcode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="e.g. ACRPO544-07" required></div>
     <div class="two">
-      <div class="field"><label for="acr-gname">Name</label><input id="acr-gname" autocomplete="name" maxlength="120" required></div>
+      <div class="field"><label for="acr-gcode">Order number</label><input id="acr-gcode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="e.g. ACRPO544-07" required></div>
       <div class="field"><label for="acr-gemail">Email</label><input id="acr-gemail" type="email" autocomplete="email" maxlength="200" required></div>
     </div>
-    <div class="field"><label for="acr-gorg">University / company</label><input id="acr-gorg" autocomplete="organization" maxlength="200"></div>
-    <div class="field"><label for="acr-country">Country</label><select id="acr-country" required><option value="">Choose your country...</option></select></div>
+    <div id="acr-gmore" hidden>
+      <p class="ok" style="margin:4px 0 10px">First time here? Tell us who you are, just once.</p>
+      <div class="two">
+        <div class="field"><label for="acr-gname">Name</label><input id="acr-gname" autocomplete="name" maxlength="120"></div>
+        <div class="field"><label for="acr-gorg">University / company</label><input id="acr-gorg" autocomplete="organization" maxlength="200"></div>
+      </div>
+      <div class="field"><label for="acr-country">Country</label><select id="acr-country"><option value="">Choose your country...</option></select></div>
+    </div>
     <button class="btn" type="submit" id="acr-gbtn">Continue</button>
     <p class="err" id="acr-gerr" hidden></p>
   </form>
@@ -305,9 +310,12 @@
     restore();
     schedulePoll();
   }
+  var LAST = "acrome_support_last_login";   // order number + email of the last sign-in on this device (pre-filled next time)
   function initPage() {
+    var last = null; try { last = JSON.parse(localStorage.getItem(LAST) || "null"); } catch (e) {}
+    if (last) { $("acr-gcode").value = last.code || ""; $("acr-gemail").value = last.email || ""; }
     var code = new URLSearchParams(location.search).get("code");
-    if (code) $("acr-gcode").value = code;
+    if (code && (!last || String(last.code).replace(/[^a-z0-9]/gi, "").toUpperCase() !== code.replace(/[^a-z0-9]/gi, "").toUpperCase())) { $("acr-gcode").value = code; }
     if (!sess || !sess.token) { showGate(); return; }
     call({ action: "catalog", token: sess.token }).then(function (c) {
       if (c.customer) sess.customer = c.customer; saveSess();
@@ -316,16 +324,24 @@
   }
   $("acr-gform").addEventListener("submit", function (e) {
     e.preventDefault();
-    var f = { code: $("acr-gcode").value.trim(), name: $("acr-gname").value.trim(), email: $("acr-gemail").value.trim(), organization: $("acr-gorg").value.trim(), country: $("acr-country").value };
-    if (!f.code || !f.name || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email) || !f.country) { showGate("Please fill in your order number, name, a valid email and your country."); return; }
-    try { localStorage.setItem(COUNTRY_KEY, f.country); } catch (e2) {}
+    var more = !$("acr-gmore").hidden;
+    var f = { action: "unlock", code: $("acr-gcode").value.trim(), email: $("acr-gemail").value.trim() };
+    if (!f.code || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email)) { showGate("Please fill in your order number and a valid email."); return; }
+    if (more) {
+      f.name = $("acr-gname").value.trim(); f.organization = $("acr-gorg").value.trim(); f.country = $("acr-country").value;
+      if (!f.name || !f.country) { showGate("Please fill in your name and country."); return; }
+      try { localStorage.setItem(COUNTRY_KEY, f.country); } catch (e2) {}
+    }
     $("acr-gbtn").disabled = true; showGate();
-    f.action = "unlock";
     call(f).then(function (r) {
+      try { localStorage.setItem(LAST, JSON.stringify({ code: f.code, email: f.email })); } catch (e3) {}
       sess = { token: r.token, customer: r.customer }; saveSess();
       conv = null; save(); // never show an earlier visitor's chat from this browser
       applyCatalog(r);
-    }).catch(function (e2) { showGate(e2.message); })
+    }).catch(function (e2) {
+      if (e2.message === "new_customer") { $("acr-gmore").hidden = false; showGate(); $("acr-gname").focus(); return; }
+      showGate(e2.message);
+    })
       .finally(function () { $("acr-gbtn").disabled = false; });
   });
   $("acr-signout").addEventListener("click", function () { signOut(); });
