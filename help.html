@@ -277,13 +277,15 @@
   }
   function applyCatalog(c) {
     cat = c;
-    var sel = $("acr-product");
-    if (sel.options.length < 2) Object.keys(c.products).forEach(function (code) {
+    // only the products of this customer's order (the server filters them)
+    var sel = $("acr-product"), codes = Object.keys(c.products);
+    sel.innerHTML = codes.length === 1 ? "" : '<option value="">Choose your product...</option>';
+    codes.forEach(function (code) {
       var o = document.createElement("option"); o.value = code; o.textContent = c.products[code]; sel.appendChild(o);
     });
     var q = new URLSearchParams(location.search).get("product");
-    var want = (q && c.products[q.toUpperCase()]) ? q.toUpperCase() : (conv && conv.product) || c.product || "";
-    if (want) sel.value = want;
+    var want = (q && c.products[q.toUpperCase()]) ? q.toUpperCase() : (conv && c.products[conv.product] && conv.product) || (c.products[c.product] && c.product) || (codes.length === 1 ? codes[0] : "");
+    sel.value = want;
     var me = sess.customer || {};
     $("acr-me").textContent = me.name + (me.organization ? ", " + me.organization : "");
     $("acr-semail").textContent = me.email || "";
