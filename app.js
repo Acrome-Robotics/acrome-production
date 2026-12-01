@@ -3118,7 +3118,7 @@ async function wcLoad(){
   try { const j = await wcCall('erp_list'); WC.convs = j.convs || []; WC.err = null; }
   catch (e) { WC.err = e.message; WC.convs = WC.convs || []; }
   const before = WC.waiting;
-  WC.waiting = WC.convs.filter(c => c.status === 'waiting').length;
+  WC.waiting = WC.convs.filter(c => c.status === 'waiting' && !c.archived_at).length;
   return WC.waiting > before;
 }
 // sayfadan çıkınca yenileme durur
@@ -3131,26 +3131,38 @@ function wcBackground(){ if (wcBg || !canWc()) return; wcLoad();
 async function viewWebChats(){
   shell('web-sohbet', `<div class="empty">Yükleniyor…</div>`);
   await wcLoad();
-  const tabs = { waiting:'Bekleyen', human:'Canlı', bot:'Asistanda', closed:'Kapanan', all:'Tümü' };
+  const tabs = { waiting:'Bekleyen', human:'Canlı', bot:'Asistanda', closed:'Kapanan', archived:'Arşiv', all:'Tümü' };
+  // arşivlenen sohbetler yalnız Arşiv sekmesinde; diğer sekmeler (Tümü dahil) onları göstermez
+  const inTab = (c, k) => k === 'archived' ? !!c.archived_at : !c.archived_at && (k === 'all' || c.status === k);
   const draw = () => {
     const C = WC.convs || [];
-    const n = k => C.filter(c => k === 'all' || c.status === k).length;
-    const rows = C.filter(c => WC.tab === 'all' || c.status === WC.tab);
+    const n = k => C.filter(c => inTab(c, k)).length;
+    const rows = C.filter(c => inTab(c, WC.tab));
     q('#wcseg').innerHTML = Object.entries(tabs).map(([k, v]) => `<button data-wt="${k}" class="${k === WC.tab ? 'on' : ''}">${v} <span class="sub">${n(k)}</span></button>`).join('');
     qa('#wcseg button').forEach(b => b.onclick = () => { WC.tab = b.dataset.wt; draw(); });
-    q('#wctbl').innerHTML = rows.length ? `<table><thead><tr><th class="nosort">Müşteri</th><th class="nosort">Sipariş</th><th class="nosort">Ürün</th><th class="nosort">Ülke</th><th class="nosort">Durum</th><th class="nosort">Devir nedeni</th><th class="nosort">Son mesaj</th></tr></thead><tbody>
+    q('#wctbl').innerHTML = rows.length ? `<table><thead><tr><th class="nosort">Müşteri</th><th class="nosort">Sipariş</th><th class="nosort">Ürün</th><th class="nosort">Ülke</th><th class="nosort">Durum</th><th class="nosort">Devir nedeni</th><th class="nosort">Son mesaj</th><th class="nosort"></th></tr></thead><tbody>
       ${rows.map(c => `<tr data-wid="${esc(c.id)}"><td><b style="font-weight:600">${esc(c.customer_name || 'İsimsiz ziyaretçi')}</b>${c.kind === 'installation' ? ' <span class="pill sp-high">Kurulum</span>' : ''}<div class="sub">${esc([c.organization, c.customer_email].filter(Boolean).join(' · '))}</div></td>
         <td class="mono">${esc(c.access_code || '—')}</td><td>${esc(WC_PRODUCTS[c.product] || c.product || '—')}</td><td>${esc(c.country ? ctryName(c.country) : '—')}</td>
         <td>${wcPill(c.status)}${c.assigned_to ? `<div class="sub">${esc(c.assigned_to)}</div>` : ''}${c.case_saved ? '<div class="sub">vaka kaydedildi</div>' : ''}</td>
-        <td><div class="sub clamp">${esc(wcReason(c.handoff_reason))}</div></td><td style="white-space:nowrap">${wcAgo(c.last_message_at)}</td></tr>`).join('')}
-      <tr class="tfoot"><td colspan="7">${rows.length} sohbet</td></tr></tbody></table>`
+        <td><div class="sub clamp">${esc(wcReason(c.handoff_reason))}</div></td><td style="white-space:nowrap">${wcAgo(c.last_message_at)}</td>
+        <td style="white-space:nowrap">${c.archived_at ? `<button class="btn sm" data-wa="unarchive" data-id="${esc(c.id)}">Arşivden çıkar</button>`
+          : `${c.status !== 'closed' ? `<button class="btn sm" data-wa="closed" data-id="${esc(c.id)}">Kapat</button> ` : ''}<button class="btn sm" data-wa="archive" data-id="${esc(c.id)}">Arşivle</button>`}</td></tr>`).join('')}
+      <tr class="tfoot"><td colspan="8">${rows.length} sohbet</td></tr></tbody></table>`
       : `<div class="empty">${WC.tab === 'waiting' ? 'Bekleyen müşteri yok.' : 'Bu sekmede sohbet yok.'}</div>`;
     rowNav('#wctbl tr[data-wid]', 'wid', 'web-sohbet');
+    qa('#wctbl [data-wa]').forEach(b => b.onclick = async e => { e.stopPropagation(); b.disabled = true;
+      try { await wcCall('erp_status', { id:b.dataset.id, status:b.dataset.wa });
+        toast(b.dataset.wa === 'archive' ? 'Sohbet arşivlendi (müşteri yeniden yazarsa geri gelir)' : b.dataset.wa === 'closed' ? 'Sohbet kapatıldı' : 'Sohbet arşivden çıkarıldı');
+        await wcLoad(); draw(); } catch (er) { toast(er.message, true); b.disabled = false; } });
+    const nClosed = n('closed');
+    q('#wcbulk').innerHTML = WC.tab === 'closed' && nClosed ? `<button class="btn" id="wcarch">Kapananların hepsini arşivle (${nClosed})</button>` : '';
+    if (q('#wcarch')) q('#wcarch').onclick = async () => { if (!confirm(nClosed + ' kapanmış sohbet arşivlensin mi? Arşiv sekmesinde durmaya devam ederler.')) return;
+      try { const r = await wcCall('erp_archive_closed'); toast(r.archived + ' sohbet arşivlendi'); await wcLoad(); draw(); } catch (er) { toast(er.message, true); } };
     q('#wcerr').innerHTML = WC.err ? `<div class="banner">Web sohbetleri okunamadı: ${esc(WC.err)}</div>` : '';
   };
   shell('web-sohbet', `<div class="pagehead"><div><h1>Web sohbetleri</h1><p class="lede">acrome.com/support yardım sayfasındaki müşteri sohbetleri. Asistan önce kılavuzlardan cevap verir; bilemediğinde veya müşteri isteyince sohbet <b>Bekleyen</b> sekmesine düşer. Liste 10 saniyede bir yenilenir.</p></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="#/web-sohbet-kodlar">Sipariş numaraları</a></div></div>
-    <div id="wcerr"></div><div class="toolbar"><div class="seg" id="wcseg"></div></div><div id="wctbl"></div>`);
+    <div id="wcerr"></div><div class="toolbar"><div class="seg" id="wcseg"></div><span id="wcbulk"></span></div><div id="wctbl"></div>`);
   draw();
   wcPoll(/^#\/web-sohbet\/?$/, async () => { await wcLoad(); draw(); }, 10e3);
 }
@@ -3172,23 +3184,25 @@ async function viewWebChat(id){
     (list || []).forEach(m => { if (m.id <= last) return; last = m.id; box.insertAdjacentHTML('beforeend', msgHtml(m)); added = true; });
     if (added) box.lastElementChild?.scrollIntoView({ block:'nearest' }); };
   const head = () => {
-    q('#wchead').innerHTML = `<div class="pagehead"><div><h1>${esc(c.customer_name || 'İsimsiz ziyaretçi')} ${wcPill(c.status)}${c.case_saved ? ' <span class="pill sp-closed">vaka kaydedildi</span>' : ''}</h1>
+    q('#wchead').innerHTML = `<div class="pagehead"><div><h1>${esc(c.customer_name || 'İsimsiz ziyaretçi')} ${wcPill(c.status)}${c.archived_at ? ' <span class="pill">arşivde</span>' : ''}${c.case_saved ? ' <span class="pill sp-closed">vaka kaydedildi</span>' : ''}</h1>
       <p class="lede">${[c.organization && esc(c.organization), c.customer_email && `<a href="mailto:${esc(c.customer_email)}">${esc(c.customer_email)}</a>`, c.access_code && `sipariş <span class="mono">${esc(c.access_code)}</span>`, esc(WC_PRODUCTS[c.product] || c.product || ''), c.country && esc(ctryName(c.country)), 'başladı ' + new Date(c.created_at).toLocaleString('tr-TR', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }), c.assigned_to && 'sorumlu: ' + esc(c.assigned_to)].filter(Boolean).join(' · ')}</p></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         ${c.status !== 'human' ? '<button class="btn primary" data-ws="human">Devral</button>' : ''}
         ${c.status !== 'bot' ? '<button class="btn" data-ws="bot">Asistana geri ver</button>' : ''}
         ${c.status !== 'closed' ? '<button class="btn" data-ws="closed">Kapat</button>' : ''}
+        ${c.archived_at ? '<button class="btn" data-ws="unarchive">Arşivden çıkar</button>' : '<button class="btn" data-ws="archive">Arşivle</button>'}
         <button class="btn" id="wccase">Çözülmüş vaka olarak kaydet</button>
         ${c.customer_email ? `<a class="btn" href="mailto:${encodeURIComponent(c.customer_email)}?subject=${encodeURIComponent('Acrome support: ' + (WC_PRODUCTS[c.product] || 'your question'))}">E-posta</a>` : ''}</div></div>
       ${c.handoff_reason ? `<div class="banner"><b>Devir nedeni:</b> ${esc(wcReason(c.handoff_reason))}</div>` : ''}`;
     qa('#wchead [data-ws]').forEach(b => b.onclick = async () => { b.disabled = true;
       try { await wcCall('erp_status', { id, status:b.dataset.ws }); await refresh();
+        if (b.dataset.ws === 'archive') { toast('Sohbet arşivlendi'); location.hash = '#/web-sohbet'; return; }
         if (b.dataset.ws === 'closed' && !c.case_saved && confirm('Sohbet kapandı. Asistan bir dahakine kendisi çözebilsin diye çözülmüş vaka olarak kaydedilsin mi?')) openCase(); }
       catch (e) { toast(e.message, true); b.disabled = false; } });
     q('#wccase').onclick = openCase;
   };
-  const refresh = async () => { const r = await wcCall('erp_get', { id }); const was = c.status + c.case_saved + c.assigned_to; c = r.conv;
-    if (was !== c.status + c.case_saved + c.assigned_to) head(); addMsgs(r.messages); };
+  const refresh = async () => { const r = await wcCall('erp_get', { id }); const was = c.status + c.case_saved + c.assigned_to + c.archived_at; c = r.conv;
+    if (was !== c.status + c.case_saved + c.assigned_to + c.archived_at) head(); addMsgs(r.messages); };
   const openCase = async () => {
     const dlg = q('#wcdlg'); q('#wcderr').textContent = ''; ['wct','wcs','wcc','wcf'].forEach(k => q('#' + k).value = '');
     q('#wcp').value = c.product && c.product !== 'OTHER' ? c.product : ''; q('#wcf').placeholder = 'Asistan sohbetten taslak hazırlıyor…'; q('#wcsave').disabled = true; dlg.showModal();

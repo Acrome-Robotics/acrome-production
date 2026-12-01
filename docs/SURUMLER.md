@@ -39,4 +39,5 @@ index.html'deki `?v=` değeri her varlık değişikliğinde commit kancası tara
 | 202611261331 | 26.11.2026 13:31 | Stajyerler: en fazla 5 form linki, belge yükleme Drive klasörüne (Apps Script), Excel kayıtlarında yalnız bitiş tarihi uyarısı |
 | 202611261336 | 26.11.2026 13:36 | Stajyer belge yükleme adresi (Apps Script) |
 | 202611261449 | 26.11.2026 14:49 | Zorunlu alan * işareti etiket metniyle aynı satırda (form alanları kaymasın) |
-| 202611301742 | 30.11.2026 17:42 | (bu commit; mesajı bir sonraki commit'te yazılır) |
+| 202611301742 | 30.11.2026 17:42 | Support: Web sohbetleri — acrome.com/support yardım sayfası sohbetleri ERP'den cevaplanır (liste, sohbet, devral/geri ver/kapat, çözülmüş vaka, sipariş numaraları); yardım sayfası girişi için salt okunur sipariş kontrolü (SQL uygulandı) |
+| 202612011103 | 01.12.2026 11:03 | (bu commit; mesajı bir sonraki commit'te yazılır) |
