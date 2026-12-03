@@ -948,6 +948,15 @@ a.rowlink{color:inherit;text-decoration:none;display:block}a.rowlink:hover{text-
   .feed-min .feed-h h2,.feed-min #feedl{display:none}
   .feed-min .feed-vt{display:block;writing-mode:vertical-rl;margin:18px auto 0;font-size:12.5px;font-weight:650;color:var(--muted);letter-spacing:.04em}
 }
+/* orta genişlikte sütuna yer yok: hep ince şerit, tıklanınca panel sayfanın üstüne açılır (feed-ov) */
+@media (min-width:821px) and (max-width:1759px){
+  .shell:has(.feed:not([hidden])){grid-template-columns:var(--sidew,244px) minmax(0,1fr) 44px}
+  .feed:not([hidden]){display:block;position:sticky;top:0;height:100vh;overflow:hidden;border-left:1px solid var(--line);background:var(--surface);padding:14px 0;cursor:pointer;text-align:center}
+  .feed:not(.feed-ov) .feed-h{justify-content:center}
+  .feed:not(.feed-ov) .feed-h h2,.feed:not(.feed-ov) #feedl{display:none}
+  .feed:not(.feed-ov) .feed-vt{display:block;writing-mode:vertical-rl;margin:18px auto 0;font-size:12.5px;font-weight:650;color:var(--muted);letter-spacing:.04em}
+  .feed.feed-ov{position:fixed;right:0;top:0;width:300px;z-index:60;padding:24px 14px 16px;cursor:auto;text-align:left;box-shadow:-8px 0 24px rgba(0,0,0,.18)}
+}
 
 .ckc{width:30px;text-align:center;white-space:nowrap}
 

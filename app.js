@@ -504,13 +504,21 @@ const FEED_MQ = '(min-width:1760px)';
 // sağ panel küçültülebilir: tercih kişiye özel (user_prefs feed_closed), varsayılan açık; küçükken tazeleme sorgusu çalışmaz
 const feedClosed = () => !!(S.prefs || {}).feed_closed;
 const feedBox = () => staffOnly() ? '' : `<aside class="feed${feedClosed() ? ' feed-min' : ''}" id="feed" aria-label="Son hareketler"><div class="feed-h"><h2>Son hareketler</h2><button type="button" class="iconbtn" id="feedtog" aria-expanded="${!feedClosed()}" aria-controls="feedl" aria-label="Son hareketler panelini ${feedClosed() ? 'aç' : 'küçült'}" title="${feedClosed() ? 'Aç' : 'Küçült'}">${feedClosed() ? '‹' : '›'}</button></div><span class="feed-vt" aria-hidden="true">Son hareketler</span><div id="feedl"><div class="sub">Yükleniyor…</div></div></aside>`;
+// orta genişlikte panel şerit olarak kalır, açılınca üstte durur; bu açılış tercih olarak saklanmaz
+const FEED_NARROW = '(min-width:821px) and (max-width:1759px)';
+const feedNarrow = () => matchMedia(FEED_NARROW).matches;
+const feedShut = f => feedNarrow() ? !f.classList.contains('feed-ov') : f.classList.contains('feed-min');
 function bindFeed(){
   const f = q('#feed'), b = q('#feedtog'); if (!f || !b) return;
-  const set = c => { f.classList.toggle('feed-min', c); b.setAttribute('aria-expanded', String(!c)); b.setAttribute('aria-label', 'Son hareketler panelini ' + (c ? 'aç' : 'küçült')); b.title = c ? 'Aç' : 'Küçült'; b.textContent = c ? '‹' : '›'; };
-  const tog = c => { set(c); savePref('feed_closed', c); if (!c) { if (S._feed) S._feed.at = 0; fillFeed(); } };
-  b.onclick = e => { e.stopPropagation(); tog(!f.classList.contains('feed-min')); };
-  f.onclick = e => { if (f.classList.contains('feed-min') && e.target !== b) tog(false); };
+  const sync = () => { const c = feedShut(f); b.setAttribute('aria-expanded', String(!c)); b.setAttribute('aria-label', 'Son hareketler panelini ' + (c ? 'aç' : 'küçült')); b.title = c ? 'Aç' : 'Küçült'; b.textContent = c ? '‹' : '›'; };
+  const tog = c => { if (feedNarrow()) f.classList.toggle('feed-ov', !c); else { f.classList.toggle('feed-min', c); savePref('feed_closed', c); }
+    sync(); if (!c) { if (S._feed) S._feed.at = 0; fillFeed(); } };
+  f._sync = sync; sync();
+  b.onclick = e => { e.stopPropagation(); tog(!feedShut(f)); };
+  f.onclick = e => { if (feedShut(f) && e.target !== b) tog(false); };
 }
+addEventListener('click', e => { const f = q('#feed'); if (f && f.classList.contains('feed-ov') && !f.contains(e.target)) { f.classList.remove('feed-ov'); f._sync(); } });
+[FEED_MQ, FEED_NARROW].forEach(m => matchMedia(m).addEventListener('change', () => { const f = q('#feed'); if (!f) return; f.classList.remove('feed-ov'); f._sync && f._sync(); fillFeed(); }));
 async function feedItems(){
   await people().catch(() => {});
   const now = Date.now(), since = now - 14 * 864e5, out = [], ord = !accOnly();
@@ -560,7 +568,7 @@ async function feedItems(){
 const feedDay = ms => { const d = new Date(ms), t = new Date(); t.setHours(0, 0, 0, 0); const diff = Math.round((t - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
   return diff === 0 ? 'Bugün' : diff === 1 ? 'Dün' : d.toLocaleDateString('tr-TR', { day:'numeric', month:'long', weekday:'long' }); };
 async function fillFeed(){
-  const box = q('#feed'); if (!box || !matchMedia(FEED_MQ).matches || feedClosed()) return;   // küçültülmüşken sorgu çalışmaz
+  const box = q('#feed'); if (!box || (matchMedia(FEED_MQ).matches ? feedClosed() : !box.classList.contains('feed-ov'))) return;   // küçükken sorgu çalışmaz
   feedLive();
   const draw = () => { const el = q('#feedl'); if (!el || !S._feed) return; box.hidden = !S._feed.items.length; let last = '';
     el.innerHTML = S._feed.items.map(i => { const day = feedDay(i.ms), h = day !== last ? `<div class="feed-day">${day}</div>` : ''; last = day;

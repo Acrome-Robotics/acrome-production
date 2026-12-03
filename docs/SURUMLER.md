@@ -42,4 +42,5 @@ index.html'deki `?v=` değeri her varlık değişikliğinde commit kancası tara
 | 202611301742 | 30.11.2026 17:42 | Support: Web sohbetleri — acrome.com/support yardım sayfası sohbetleri ERP'den cevaplanır (liste, sohbet, devral/geri ver/kapat, çözülmüş vaka, sipariş numaraları); yardım sayfası girişi için salt okunur sipariş kontrolü (SQL uygulandı) |
 | 202612011103 | 01.12.2026 11:03 | Web sohbetleri: Arşiv sekmesi; listede satır başına Kapat / Arşivle / Arşivden çıkar, Kapanan sekmesinde toplu arşivleme, sohbet sayfasında Arşivle (müşteri yeniden yazarsa sohbet arşivden çıkar) |
 | 202612011112 | 01.12.2026 11:12 | Yardım sayfası: müşteri sohbete fotoğraf ekler (mesaj başına 3, tarayıcıda küçültülür, özel depoda); Web sohbetleri'nde fotoğraflar mesajın içinde görünür, tıklayınca tam boyut |
-| 202612011602 | 01.12.2026 16:02 | (bu commit; mesajı bir sonraki commit'te yazılır) |
+| 202612011602 | 01.12.2026 16:02 | Web sohbetleri: yeni mesaj bildirimi (ses, sayfa uyarısı, masaüstü bildirimi); menü sayacı ve sekme başlığı canlı güncellenir, okunmamış sohbetlerde "yeni mesaj" etiketi |
+| 202612032240 | 03.12.2026 22:40 | Son hareketler: 821-1759 px arasında ince şerit kalır, tıklanınca panel üstte açılır |
