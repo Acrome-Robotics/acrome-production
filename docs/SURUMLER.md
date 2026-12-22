@@ -46,4 +46,5 @@ index.html'deki `?v=` değeri her varlık değişikliğinde commit kancası tara
 | 202612032240 | 03.12.2026 22:40 | Son hareketler: 821-1759 px arasında ince şerit kalır, tıklanınca panel üstte açılır |
 | 202612221629 | 22.12.2026 16:29 | Hız: açılış sorguları aynı anda başlar (11 ardışık adım yerine tek adım); 33 okuma kuralında yetki işlevi satır başına değil sorgu başına çalışır (SQL canlıda, geri alma dosyasıyla) |
 | 202612222233 | 22.12.2026 22:33 | Uygunsuzluk: MRB kararı seçmeli (yeniden işleme, tamir, şartlı kabul, tedarikçiye iade, hurda); kapanışta 5 Neden ya da Balık kılçığı aranır; geniş form tabloları baskıya sığar (SQL canlıda, geri alma dosyasıyla) |
-| 202612222245 | 22.12.2026 22:45 | (bu commit; mesajı bir sonraki commit'te yazılır) |
+| 202612222245 | 22.12.2026 22:45 | Kalite kayıtlarında silme yerine iptal + gerekçe (kalıcı silme yalnız Yönetici); tedarikçi kartında tedarik türü: alt yüklenici, mal, hizmet, online alım (SQL canlıda, geri alma dosyasıyla) |
+| 202612230014 | 23.12.2026 00:14 | (bu commit; mesajı bir sonraki commit'te yazılır) |

@@ -113,9 +113,11 @@ async function loadAll(){
   S.planRows = null;
   // hepsi aynı anda başlar: hiçbiri diğerinin sonucunu kullanmaz (yalnız S.profile gerekir)
   await Promise.all([loadCore(), loadPayments(), loadSupport(), loadRma(), loadPrefs().catch(() => { S.prefs = {}; }),
-    loadStock(true), loadPurCount(), loadStages(), loadExpPending(), loadPlanCount().catch(() => {}), loadAttToday().catch(() => {}), loadQToday().catch(() => {}), loadInterns().catch(() => {})]);
+    loadStock(true), loadPurCount(), loadStages(), loadExpPending(), loadPlanCount().catch(() => {}), loadAttToday().catch(() => {}), loadQToday().catch(() => {}), loadInterns().catch(() => {}), loadFeedbackUrl().catch(() => {})]);
   if (isCountDay() && can('stock')) sb.rpc('stock_count_notify_me').then(r => { if (r && r.data) loadSupport(); }, () => {});
 }
+// geri bildirim tablosunun adresi veritabanında (depo herkese açık); anahtar yoksa düğme çizilmez
+async function loadFeedbackUrl(){ const { data } = await sb.from('support_settings').select('value').eq('key', 'feedback_url').maybeSingle(); S.fbUrl = data && typeof data.value === 'string' && /^https:/.test(data.value) ? data.value : ''; }
 async function loadCore(){
   const [d,c,p,k,i] = await Promise.all([
     sb.from('v_deals').select('*').is('deleted_at', null).order('id').range(0, 4999),
@@ -378,7 +380,8 @@ const bmTitle = () => { const h = q('#main h1'); if (h) return h.textContent.tri
 let gsQ = '', gsT;
 const sbarHtml = () => { const on = bmList().some(b => b.h === bmHash());
   return `<div class="sbar noprint" role="search"><div class="gsearch"><input id="gq" type="search" value="${esc(gsQ)}" placeholder="Acrome ERP yazılımında ara: sayfa, sipariş no, müşteri, parça, form kodu…" autocomplete="off" aria-label="Ara" aria-controls="gspop" aria-expanded="false"><kbd class="gs-kbd">Ctrl K</kbd><div class="gs-pop" id="gspop" role="listbox" hidden></div></div>
-    <button type="button" class="btn sm" id="gqbtn">Ara</button>
+    <button type="button" class="btn sm" id="gqbtn">Ara</button>${S.fbUrl ? `
+    <a class="btn sm fb-link" href="${esc(safeUrl(S.fbUrl))}" target="_blank" rel="noopener" title="Hata ya da önerinizi ERP geri bildirim tablosuna yazın">Geri bildirim ↗</a>` : ''}
     <button type="button" class="btn sm bm-star${on ? ' on' : ''}" id="bmtog" aria-pressed="${on}" title="${on ? 'Sık kullanılanlardan çıkar' : 'Bu sayfayı sık kullanılanlara ekle'}">${on ? '★' : '☆'}</button>
     <div class="bm-wrap"><button type="button" class="btn sm" id="bmbtn" aria-expanded="false"><span class="bm-l">Sık kullanılanlar</span><span class="bm-s" aria-hidden="true">★</span> ▾</button><div class="bm-pop" id="bmpop" hidden></div></div></div>`; };
 
@@ -1256,6 +1259,7 @@ function viewDetail(id){
     ${Object.keys(d.items||{}).length ? `<table class="mt"><tbody>${Object.entries(d.items).map(([c,q])=>`<tr style="cursor:default"><td>${esc(prodName(c))}${c==='OTHER' && d.other_note ? `<div class="sub" style="white-space:pre-line">${esc(d.other_note)}</div>` : ''}</td><td class="num">${fmtN(q)}</td></tr>`).join('')}</tbody></table>`:'<p class="note">Ürün kalemi yok.</p>'}
     </section>
   </div>
+  ${canPo() && (d.status !== 'pipeline' || canPoAdd()) ? '<section class="panel mt"><h2>Müşteri siparişi (PO)</h2><div id="dpo"><p class="sub" style="margin:0">Yükleniyor…</p></div></section>' : ''}
   ${payPanel(d)}
   ${stagePanel(d)}
   ${clBox(d)}
@@ -1271,6 +1275,10 @@ function viewDetail(id){
   loadRiskBox(d);
   loadBomLink(d);
   loadChain(d);
+  const loadPo = async () => { if (!q('#dpo')) return; const { data, error } = await sb.from('record_files').select('*').eq('deal_id', id).order('id');
+    if (error) return (q('#dpo').innerHTML = '<p class="sub" style="margin:0">Dosyalar okunamadı.</p>');
+    fileList(q('#dpo'), data || [], { ...REC, kinds:{ po:'PO', diger:'Diğer' }, kind:'po', prefix:'d/' + id, link:{ deal_id:id }, canAdd:canPoAdd(), canDel: f => can('admin') || (canPoAdd() && f.uploaded_by === S.profile.id), empty:'PO dosyası eklenmemiş.', reload:loadPo }); };
+  loadPo();
   sb.from('purchase_deals').select('note,purchases(id,item_name,status,qty,total,currency,supplier_id,supplier_text,requested_at)').eq('deal_id', id).then(({ data }) => {
     const rs = (data || []).filter(x => x.purchases).sort((a, b) => (b.purchases.requested_at || '').localeCompare(a.purchases.requested_at || '')), box = q('#dpur');
     if (!rs.length || !box) return;
@@ -1526,6 +1534,7 @@ async function viewBoard(){
   const T = today(), due = d => d.planned_ship_date || d.requested_ship_date;
   const deps = myDeps(), st = boardState;
   const prod = S.deals.filter(d => d.status === 'production').sort((a, b) => (due(a) || '9999').localeCompare(due(b) || '9999'));
+  const wait = S.deals.filter(d => d.status === 'waiting').sort((a, b) => (due(a) || '9999').localeCompare(due(b) || '9999'));
   const cols = STG.map(([k, n]) => [k, n, prod.filter(d => (curStage(d.id) || [])[0] === k)]);
   const show = cols.filter(([k]) => !st.mine || !deps.length || deps.includes(k));
   const card = (d, k) => { const s = stOf(d.id, k), late = due(d) && due(d) < T;
@@ -1537,9 +1546,14 @@ async function viewBoard(){
         ${stgWait(d) != null ? `<span class="${stgWait(d) >= 7 ? 'late-txt' : 'sub'}" title="Bu aşamada bekleme süresi">${stgWait(d) ? stgWait(d) + ' gündür bu aşamada' : 'bugün geldi'}</span>` : ''}</div>
       ${s.note ? `<div class="bc-note">${esc(s.note)}</div>` : ''}
       <div class="bc-act">${stgActions(d, k, true)}</div></article>`; };
-  shell('uretim-pano', `<div class="pagehead"><div><h1>Üretim panosu</h1><p class="lede">Üretimdeki ${prod.length} sipariş, şu an bulundukları aşamaya göre. Her bölüm kendi sütunundaki siparişi ilerletir; "Bitti" deyince sipariş bir sonraki bölüme geçer. Sıralama: sevk tarihi en yakın üstte.</p></div></div>
+  // üretime alınmamış siparişler: aşaması yok, yalnız bilgi; üretime alma sipariş sayfasında
+  const waitCard = d => `<article class="bcard"><a href="#/kayit/${d.id}" class="bc-top"><span class="mono">${esc(refNo(d))}</span></a><div class="bc-cust">${esc(custName(d))}</div>
+      <div class="items">${Object.entries(d.items || {}).map(([c, qn]) => `<span>${fmtN(qn)}× ${esc(prodName(c))}</span>`).join('') || `<span>${esc(d.description || '')}</span>`}</div>
+      <div class="bc-meta">${due(d) ? `<span class="${due(d) < T ? 'late-txt' : ''}">İstenen sevk ${fmtD(due(d))}</span>` : '<span class="sub">sevk tarihi yok</span>'}</div></article>`;
+  const showWait = !st.mine || !deps.length;
+  shell('uretim-pano', `<div class="pagehead"><div><h1>Üretim panosu</h1><p class="lede">Üretimdeki ${prod.length} sipariş, şu an bulundukları aşamaya göre; en solda üretime alınmayı bekleyen ${wait.length} sipariş. Her bölüm kendi sütunundaki siparişi ilerletir; "Bitti" deyince sipariş bir sonraki bölüme geçer. Sıralama: sevk tarihi en yakın üstte.</p></div></div>
     ${deps.length ? `<div class="toolbar"><div class="seg"><button data-bm="0" class="${st.mine ? '' : 'on'}">Tüm aşamalar</button><button data-bm="1" class="${st.mine ? 'on' : ''}">Benim bölümüm (${deps.map(stgName).join(', ')})</button></div></div>` : ''}
-    <div class="pboard" style="--bcols:${show.length}">${show.map(([k, n, ds]) => `<section class="bcol${deps.includes(k) ? ' mine' : ''}"><header><h2>${n}</h2><span class="tcount">${ds.length}</span></header>
+    <div class="pboard" style="--bcols:${show.length + (showWait ? 1 : 0)}">${showWait ? `<section class="bcol bwait"><header><h2>Bekleyen</h2><span class="tcount">${wait.length}</span></header>${wait.length ? wait.map(waitCard).join('') : '<p class="tok">✓ Üretime alınmayı bekleyen sipariş yok.</p>'}</section>` : ''}${show.map(([k, n, ds]) => `<section class="bcol${deps.includes(k) ? ' mine' : ''}"><header><h2>${n}</h2><span class="tcount">${ds.length}</span></header>
       ${ds.length ? ds.map(d => card(d, k)).join('') : '<p class="tok">✓ Bu aşamada bekleyen sipariş yok.</p>'}</section>`).join('')}</div>`);
   qa('[data-bm]').forEach(b => b.onclick = () => { st.mine = b.dataset.bm === '1'; viewBoard(); });
   qa('.bcard').forEach(el => { const d = S.deals.find(x => x.id === +el.dataset.bid); bindStgActions(el, d, () => viewBoard()); });
@@ -2112,7 +2126,7 @@ function viewForm(id){
   const prodOnly = can('production') && !can('sales','orders','admin');
   const d = ex ? structuredClone(ex) : { status:'pipeline', stage:'qualify', currency:'USD', items:{}, lead_date: today() };
   if (convert) { d.status = 'waiting'; d.stage = 'won'; d.order_date = d.order_date || today(); }
-  let kind = ['waiting','production','shipped'].includes(d.status) ? 'order' : 'opp';
+  let kind = ['waiting','production','shipped'].includes(d.status) ? 'order' : 'opp', poFile = null;
   const cust = ex ? S.customers.find(c => c.id === ex.customer_id) : null;
   const payRow = () => ({ pct:'', amount:'', due_date:'', note:'' });
   d.pays = ex ? (canPay() ? (S.payments || []).filter(p => p.deal_id === ex.id) : (S.planRows && S.planRows.deal === ex.id ? S.planRows.rows.map(r => ({ ...r, deal_id:ex.id, received_at:r.locked ? '1970-01-01' : null })) : [])).sort((a, b) => a.seq - b.seq).map(p => ({ ...p, pct:p.pct ?? '', amount:p.amount ?? '' })) : [];
@@ -2180,6 +2194,7 @@ function viewForm(id){
         <span></span>
       </div>
       <div class="row">${kind==='opp' ? dt('lead_date','Fırsat girişi') + dt('expected_po_date','Beklenen PO tarihi') : dt('order_date','Sipariş tarihi')}${dt('requested_ship_date','İstenen sevk')}</div>
+      ${kind==='order' && canPoAdd() ? `<div class="row r1"><div><div class="flab">Müşteri siparişi (PO) dosyası <span class="hint">PDF ya da fotoğraf, isteğe bağlı; kaydedince siparişe eklenir</span></div><div><label class="btn sm">Dosya seç<input type="file" id="pofile" accept="application/pdf,image/*" hidden></label> <span id="pofn" class="sub">${poFile ? esc(poFile.name) : ''}</span></div></div></div>` : ''}
       ${kind==='order' ? `<div class="row">${dt('planned_ship_date','Planlanan sevk','üretim doldurur')}${dt('ship_date','Sevk tarihi','gönderildiğinde')}<label class="f">Sevk ayı <span class="hint">gün bilinmiyorsa</span><input type="month" name="ship_month" value="${v('ship_month')}" min="2020-01" max="2035-12" ${dis('ship_month')}><span class="err" data-e="ship_month"></span></label></div>
       <div class="row r1"><label class="f">Gecikme açıklaması<input type="text" name="delay_reason" value="${v('delay_reason')}" ${dis('delay_reason')}></label></div>` : ''}
     </section>
@@ -2236,6 +2251,7 @@ function viewForm(id){
     const f = q('#df');
     f.addEventListener('input', onChange); f.addEventListener('change', onChange);
     f.onsubmit = submit; fxForm = true;
+    q('#pofile') && (q('#pofile').onchange = e => { poFile = e.target.files[0] || null; q('#pofn').textContent = poFile ? poFile.name : ''; });
     onChange();
     if (convert && !fx.seq && f.currency.value !== 'USD') fxLoad(); // siparişe çevirirken kur sipariş gününden
   };
@@ -2371,11 +2387,14 @@ function viewForm(id){
         .map(p => ({ id:p.id || null, seq:p.seq, pct: hasV(p.amount) ? null : +p.pct, amount: hasV(p.amount) ? +p.amount : null, due_date:p.due_date, note:p.note || null }));
       payErr = (await sb.rpc('save_deal_payments', { p_deal:data, p_rows:rows })).error;
     }
+    let poErr = null;
+    if (kind === 'order' && poFile && canPoAdd()) { try { await putFile(poFile, REC.bucket, REC.table, 'd/' + data, { deal_id:data, kind:'po' }); } catch (x) { poErr = x; } }
     const ri = q('#resolveIss');
     if (ex && ri && ri.checked) { const ids = S.issues.filter(i => i.deal_id === ex.id && !i.resolved).map(i => i.id); if (ids.length) await sb.from('import_issues').update({ resolved:true }).in('id', ids); }
     S.planRows = null; S.dealProj = null;
     await loadAll().catch(() => {}); // kayıt yazıldı; yenileme hatası düğmeyi kilitli bırakmasın
     if (payErr) toast('Kayıt kaydedildi ama ödeme planı kaydedilemedi: ' + dbErr(payErr), true);
+    else if (poErr) toast('Kayıt kaydedildi ama PO dosyası eklenemedi: ' + dbErr(poErr), true);
     else toast(ex ? 'Değişiklikler kaydedildi' : 'Kayıt oluşturuldu');
     location.hash = '#/kayit/' + data;
   }
@@ -4322,7 +4341,7 @@ async function viewPurchases(){
         <td><b style="font-weight:600">${esc(p.item_name)}</b>${hasF.has(p.id) ? ' <span title="Proforma / belge var">📎</span>' : ''}${p.bom_id && bomById(p.bom_id) ? ` <span class="chip bomchip">${esc(bomById(p.bom_id).name)}</span>` : ''}${p.package ? ` <span class="chip pkgchip" title="Tedarik planı #${p.plan_id} alım paketi">📦 ${esc(p.package)}</span>` : ''}${p.general_use ? ' <span class="chip pkgchip">Genel kullanım</span>' : ''}${(PD[p.id] || []).map(l => ` <span class="chip bomchip mono" title="Bağlı sipariş · ${esc(l.customer || '')}">${esc(l.ref_no)}</span>`).join('')}${g === 'siparis' && (PD[p.id] || []).length > 1 ? `<div class="sub">${PD[p.id].length} siparişe bağlı</div>` : ''}${p.project ? `<div class="sub">${esc(p.project)}</div>` : ''}${p.note ? `<div class="sub clamp opt">${esc(p.note)}</div>` : ''}</td>
         <td class="num">${p.qty == null ? '—' : fmtQ(p.qty)}</td><td class="num">${fmtMoney(p.total, p.currency)}</td><td>${esc(p.requester_name || '') || '<span class="sub">—</span>'}<div class="sub opt">${esc([p.unit, p.area].filter(Boolean).join(' · '))}</div></td>
         <td>${sn ? esc(sn) : ''}${p.link ? `${sn ? '<br>' : ''}<a href="${esc(safeUrl(p.link))}" target="_blank" rel="noopener" class="sub stopprop">bağlantı ↗</a>` : (sn ? '' : '<span class="sub">—</span>')}</td>
-        <td>${purPill(p.status)}${p.status === 'alindi' ? ' ' + insPill(p.inspection_status) : ''}${p.status === 'alindi' && p.purchased_at ? `<div class="sub">${fmtD(p.purchased_at)}</div>` : ''}${p.status === 'siparis_verildi' ? etaTxt(p) : ''}</td></tr>`; };
+        <td>${canPurchase() && p.kind === 'alim' && PUR_OPEN.includes(p.status) ? `<select class="pstq pu-${p.status}" aria-label="Durum: ${esc(p.item_name)}">${PUR_OPEN.map(k => `<option value="${k}" ${k === p.status ? 'selected' : ''}>${PUR_ST[k]}</option>`).join('')}</select><div class="pstqc" hidden></div>` : purPill(p.status)}${p.status === 'alindi' ? ' ' + insPill(p.inspection_status) : ''}${p.status === 'alindi' && p.purchased_at ? `<div class="sub">${fmtD(p.purchased_at)}</div>` : ''}${p.status === 'siparis_verildi' ? etaTxt(p) : ''}</td></tr>`; };
     const bodyH = list => { if (!grp) return list.map(p => rowH(p, '')).join('');
       return purGroups(grp, list, PD).map(g => { const k = grp + ':' + g.key, shut = purCollapsed.has(k), bl = g.sid && (S.suppliers || []).find(x => x.id === g.sid)?.blacklisted;
         return `<tr class="grphead" tabindex="0" role="button" aria-expanded="${!shut}" data-g="${esc(k)}"><td colspan="7"><span class="gcaret">${shut ? '▸' : '▾'}</span> <b>${esc(g.name)}</b>${g.status ? ' ' + pill(g.status) : ''}${bl ? ' <span class="pill sp-high">⚠ kara liste</span>' : ''} <span class="sub">${g.rows.length} talep · ${sumPur(g.rows)}</span></td></tr>${shut ? '' : g.rows.map(p => rowH(p, grp)).join('')}`; }).join(''); };
@@ -4332,6 +4351,15 @@ async function viewPurchases(){
     qa('#ptbl tr.grphead').forEach(r => { const go = () => { const k = r.dataset.g; purCollapsed.has(k) ? purCollapsed.delete(k) : purCollapsed.add(k); draw(); qa('#ptbl tr.grphead').find(x => x.dataset.g === k)?.focus(); };
       r.onclick = go; r.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
     rowNav('#ptbl tr[data-pid]', 'pid', 'alimlar');
+    // durum listeden de seç → Kaydet ile değişir (ayrıntı sayfasındaki kuralın aynısı); teslim alma ve red yalnız talebin içinde
+    qa('#ptbl .pstq').forEach(sel => { const pr = P.find(x => x.id === +sel.closest('tr').dataset.pid), box = sel.nextElementSibling; box.onclick = e => e.stopPropagation();
+      sel.onchange = () => { const ns = sel.value; if (ns === pr.status) { box.hidden = true; return; } const eta = ns === 'siparis_verildi';
+        box.hidden = false; box.innerHTML = `${eta ? `<label class="f">Tahmini termin<input type="date" min="${today()}" value="${esc(pr.expected_at || '')}"></label>` : ''}<button type="button" class="btn sm primary">Kaydet</button> <button type="button" class="btn sm">Vazgeç</button>`;
+        const [ok, no] = box.querySelectorAll('button'), inp = box.querySelector('input'); no.onclick = () => { sel.value = pr.status; box.hidden = true; };
+        ok.onclick = async () => { const up = { status:ns }; if (eta) { if (!inp.value) { inp.focus(); return toast('Tahmini termin girin', true); } up.expected_at = inp.value; }
+          ok.disabled = true; const { data, error } = await sb.from('purchases').update(up).eq('id', pr.id).select('*');
+          if (error || !data || !data.length) { ok.disabled = false; return toast(error ? dbErr(error) : 'Bu talebi değiştirme yetkin yok', true); }
+          Object.assign(pr, up); toast('Durum kaydedildi: ' + PUR_ST[ns]); S.stockLoaded = false; loadPurCount(); draw(); }; }; });
     qa('#ptbl .urgbtn').forEach(bt => bt.onclick = async e => { e.stopPropagation(); const pr = P.find(x => x.id === +bt.closest('tr').dataset.pid), nu = pr.urgency === 'acil' ? 'normal' : 'acil';
       const { error } = await sb.from('purchases').update({ urgency:nu }).eq('id', pr.id); if (error) return toast(dbErr(error), true); pr.urgency = nu; toast(nu === 'acil' ? 'Acil olarak işaretlendi' : 'Aciliyet kaldırıldı'); loadPurCount(); draw(); });
   };
@@ -4681,6 +4709,7 @@ const tdState = { kind:'', acc:'', grp:'' };
 const SUP_GRP = { elektronik:'Elektronik & komponent', robotik:'Robotik & hobi siteleri', elektrik:'Elektrik & otomasyon', motor:'Motor, sürücü & yurt dışı üretici',
   imalat:'Talaşlı imalat, lazer & yüzey işlem', baglanti:'Bağlantı elemanı, rulman & hammadde', baski:'3D baskı & filament', ambalaj:'Ambalaj & sandık',
   pazar:'Pazar yeri & genel alışveriş', kargo:'Kargo & gümrük', hizmet:'Hizmet & diğer' };
+const SUP_CERT = { '9001':'ISO 9001', '14001':'ISO 14001', AS9100:'AS9100', AS9102:'AS9102', CoC:'CoC' };
 const SUP_TYPE = { alt_yuklenici:'Alt yüklenici', mal:'Mal', hizmet:'Hizmet', online:'Online alım' };
 const copyTxt = async (t, btn) => { try { await navigator.clipboard.writeText(t || ''); toast('Kopyalandı'); } catch { toast('Kopyalanamadı', true); } };
 // tek hesap satırı (şifre gizli, göster / kopyala)
@@ -4732,7 +4761,8 @@ async function viewSuppliers(id){
       <div class="row r2"><label class="f">Kara liste${stkSel('blacklisted', { false:'Hayır', true:'Evet' }, String(!!s.blacklisted))}</label><label class="f">Sebep<input type="text" name="blacklist_reason" value="${esc(s.blacklist_reason || '')}"></label></div>
       <h2>Onay durumu ve değerlendirme</h2>
       <div class="row r4"><label class="f">Onay durumu${stkSel('approval', SUP_APP, s.approval || '', 'Değerlendirilmedi')}</label><label class="f">Onay tarihi<input type="date" name="approval_date" value="${esc(s.approval_date || '')}"></label><label class="f">Puan <span class="hint">0–100</span><input type="number" min="0" max="100" step="any" name="score" value="${s.score ?? ''}"></label><label class="f">Değerlendirme tarihi<input type="date" name="score_date" value="${esc(s.score_date || '')}"></label></div>
-      <div class="row r2"><label class="f">Belgeler <span class="hint">ISO 9001, akreditasyon no vb.</span><input type="text" name="certs" maxlength="500" value="${esc(s.certs || '')}"></label><label class="f">Onay notu<input type="text" name="approval_note" maxlength="1000" value="${esc(s.approval_note || '')}"></label></div>
+      <div role="group" aria-label="Kalite belgeleri" style="margin-bottom:10px"><div class="flab">Kalite belgeleri</div><div class="certs">${Object.entries(SUP_CERT).map(([k, l]) => `<label><input type="checkbox" name="cert" value="${k}" ${(s.cert_tags || []).includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}</div></div>
+      <div class="row r2"><label class="f">Belge ayrıntısı <span class="hint">belge no, geçerlilik, akreditasyon no vb.</span><input type="text" name="certs" maxlength="500" value="${esc(s.certs || '')}"></label><label class="f">Onay notu<input type="text" name="approval_note" maxlength="1000" value="${esc(s.approval_note || '')}"></label></div>
       <div class="row r4"><label class="f">Risk seviyesi${stkSel('risk_level', SUP_RISK, s.risk_level || '', '—')}</label><label class="f">Tek kaynak${stkSel('single_source', { false:'Hayır', true:'Evet' }, String(!!s.single_source))}</label><label class="f" style="grid-column:span 2">Risk notu <span class="hint">ACR-LS-RK-03 kararı, alternatif durumu</span><input type="text" name="risk_note" maxlength="500" value="${esc(s.risk_note || '')}"></label></div>
       ${edq ? '<p><button class="btn primary">Kaydet</button></p>' : ''}</fieldset></form>
       ${s.id && ed ? `<section class="panel mt"><div class="board-head"><h2 style="margin:0">Site hesabı <span class="tcount">${acc.length}</span></h2><button class="btn sm" id="accadd">Hesap ekle</button></div>
@@ -4743,7 +4773,7 @@ async function viewSuppliers(id){
     <aside>${s.id && can('kalite', 'admin') ? '<section class="panel" id="srisk" hidden></section>' : ''}${s.id ? '<section class="panel" id="skarne"><h2>Karne <span class="sub">son 12 ay</span></h2><p class="note">Yükleniyor…</p></section>' : ''}<section class="panel${s.id ? ' mt' : ''}"><h2>Alımlar</h2>${pu.length ? `<ul class="sugg">${pu.map(p => `<li><a href="#/alimlar/${p.id}">${esc(p.item_name)}</a> · ${fmtD(p.requested_at)} · ${fmtMoney(p.total, p.currency)}</li>`).join('')}</ul>` : '<p class="note">Kayıt yok.</p>'}</section></aside></div>`);
     q('#suf').onsubmit = async e => { e.preventDefault(); const f = e.target, g = n => f[n].value.trim() || null; if (!g('name')) return toast('Firma adı girin', true);
       const o = { name:g('name'), kind:f.kind.value, grp:f.grp.value || null, sup_type:f.sup_type.value || null, contacts:g('contacts'), emails:g('emails'), websites:g('websites'), parts:g('parts'), products:g('products'), notes:g('notes'), blacklisted:f.blacklisted.value === 'true', blacklist_reason:g('blacklist_reason'),
-        approval:f.approval.value || null, approval_date:g('approval_date'), score:num0(g('score')), score_date:g('score_date'), certs:g('certs'), approval_note:g('approval_note'), risk_level:f.risk_level.value || null, single_source:f.single_source.value === 'true', risk_note:g('risk_note') };
+        approval:f.approval.value || null, approval_date:g('approval_date'), score:num0(g('score')), score_date:g('score_date'), certs:g('certs'), cert_tags:qa('[name=cert]', f).filter(x => x.checked).map(x => x.value), approval_note:g('approval_note'), risk_level:f.risk_level.value || null, single_source:f.single_source.value === 'true', risk_note:g('risk_note') };
       if (o.score != null && !(o.score >= 0 && o.score <= 100)) return toast('Puan 0 ile 100 arasında olmalı', true);
       const r = s.id ? await sb.from('suppliers').update(o).eq('id', s.id) : await sb.from('suppliers').insert(o).select('id').single();
       if (r.error) return toast(dbErr(r.error), true); toast('Kaydedildi'); S.stockLoaded = false; if (s.id) viewSuppliers(s.id); else location.hash = '#/tedarikciler/' + r.data.id; };
@@ -4765,15 +4795,15 @@ async function viewSuppliers(id){
   const st = tdState;
   shell('tedarikciler', `<div class="pagehead"><div><h1>Tedarikçiler</h1><p class="lede">Firma, iletişim ve alınan parçalar. Kara listedekiler kırmızı.${ed ? ' Sitelerin giriş bilgileri "Site hesapları"nda.' : ''}</p></div><div style="display:flex;gap:8px">${ed ? '<a class="btn" href="#/tedarikciler/hesaplar">Site hesapları</a><a class="btn primary" href="#/tedarikciler/yeni">Yeni tedarikçi</a>' : ''}</div></div>
   <div class="toolbar"><div class="seg wrap" id="tgrp">${[['', 'Hepsi'], ...Object.entries(SUP_GRP), ['_', 'Grupsuz']].filter(([k]) => k !== '_' || all.some(s => !s.grp)).map(([k, v]) => `<button data-g="${k}" class="${st.grp === k ? 'on' : ''}">${v} <span class="sub">${k === '' ? all.length : all.filter(s => (s.grp || '_') === k).length}</span></button>`).join('')}</div></div>
-  <div class="toolbar"><input type="search" id="tq" placeholder="Ara: firma, kişi, parça, site…"><select id="tap" aria-label="Onay durumu"><option value="">Onay: hepsi</option>${Object.entries(SUP_APP).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}<option value="ok">Tanımlı (onaylı + şartlı)</option><option value="_">Değerlendirilmedi</option></select><select id="ttp" aria-label="Tedarik türü"><option value="">Tedarik türü: hepsi</option>${Object.entries(SUP_TYPE).map(([k, v]) => `<option value="${k}">${v} (${all.filter(s => s.sup_type === k).length})</option>`).join('')}<option value="_">Seçilmemiş</option></select></div><div class="tablewrap" id="ttbl"></div>`);
+  <div class="toolbar"><input type="search" id="tq" placeholder="Ara: firma, kişi, parça, site…"><select id="tap" aria-label="Onay durumu"><option value="">Onay: hepsi</option>${Object.entries(SUP_APP).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}<option value="ok">Tanımlı (onaylı + şartlı)</option><option value="_">Değerlendirilmedi</option></select><select id="ttp" aria-label="Tedarik türü"><option value="">Tedarik türü: hepsi</option>${Object.entries(SUP_TYPE).map(([k, v]) => `<option value="${k}">${v} (${all.filter(s => s.sup_type === k).length})</option>`).join('')}<option value="_">Seçilmemiş</option></select><select id="tcf" aria-label="Kalite belgesi"><option value="">Belge: hepsi</option>${Object.entries(SUP_CERT).map(([k, l]) => `<option value="${k}">${l} (${all.filter(s => (s.cert_tags || []).includes(k)).length})</option>`).join('')}</select></div><div class="tablewrap" id="ttbl"></div>`);
   const nAcc = sid => ACC.filter(a => a.supplier_id === sid).length;
   const draw = () => { const ql = (q('#tq').value || '').trim().toLocaleLowerCase('tr');
-    const ap = q('#tap').value, tp = q('#ttp').value;
-    const r = all.filter(s => (!st.grp || (s.grp || '_') === st.grp) && (!ap || (ap === 'ok' ? ['onayli', 'sartli'].includes(s.approval) : (s.approval || '_') === ap)) && (!tp || (s.sup_type || '_') === tp) && (!ql || [s.name, s.contacts, s.parts, s.products, s.emails, s.websites, s.notes].join(' ').toLocaleLowerCase('tr').includes(ql)));
-    q('#ttbl').innerHTML = r.length ? `<table><thead><tr><th class="nosort">Firma</th><th class="nosort">İletişim</th><th class="nosort">Alınan parçalar</th><th class="nosort">E-posta / web</th>${ed ? '<th class="nosort">Hesap</th>' : ''}</tr></thead><tbody>${[...Object.keys(SUP_GRP), '_'].map(gk => { const rs = r.filter(s => (s.grp || '_') === gk); return rs.length ? `<tr class="secrow"><td colspan="${ed ? 5 : 4}">${gk === '_' ? 'Grupsuz' : SUP_GRP[gk]} <span class="sub">${rs.length}</span></td></tr>` + rs.map(s => `<tr data-sid="${s.id}"><td><b style="font-weight:600" class="${s.blacklisted ? 'late-txt' : ''}">${esc(s.name)}</b>${s.kind === 'kargo' ? ' <span class="sub">kargo</span>' : ''}${s.sup_type ? ` <span class="sub">${SUP_TYPE[s.sup_type]}</span>` : ''} ${supAppPill(s.approval)}${supRiskPill(s)}${s.score != null ? ` <span class="sub">${fmtQ(s.score)} puan</span>` : ''}${karneTxt(KR[s.id]) ? `<div class="sub">Karne: ${karneTxt(KR[s.id])}</div>` : ''}${s.blacklisted ? `<div class="sub late-txt">Kara liste: ${esc(s.blacklist_reason || '')}</div>` : ''}</td><td class="sub">${esc(s.contacts || '')}</td><td>${esc(s.parts || '')}${s.products ? `<div class="sub">${esc(s.products)}</div>` : ''}</td><td class="sub">${esc([s.emails, s.websites].filter(Boolean).join(' · '))}</td>${ed ? `<td class="sub">${nAcc(s.id) ? '🔑 ' + nAcc(s.id) : ''}</td>` : ''}</tr>`).join('') : ''; }).join('')}</tbody><tfoot><tr class="tfoot"><td colspan="${ed ? 5 : 4}">${r.length} firma</td></tr></tfoot></table>` : '<div class="empty">Kayıt yok.</div>';
+    const ap = q('#tap').value, tp = q('#ttp').value, cf = q('#tcf').value;
+    const r = all.filter(s => (!st.grp || (s.grp || '_') === st.grp) && (!ap || (ap === 'ok' ? ['onayli', 'sartli'].includes(s.approval) : (s.approval || '_') === ap)) && (!tp || (s.sup_type || '_') === tp) && (!cf || (s.cert_tags || []).includes(cf)) && (!ql || [s.name, s.contacts, s.parts, s.products, s.emails, s.websites, s.notes].join(' ').toLocaleLowerCase('tr').includes(ql)));
+    q('#ttbl').innerHTML = r.length ? `<table><thead><tr><th class="nosort">Firma</th><th class="nosort">İletişim</th><th class="nosort">Alınan parçalar</th><th class="nosort">E-posta / web</th>${ed ? '<th class="nosort">Hesap</th>' : ''}</tr></thead><tbody>${[...Object.keys(SUP_GRP), '_'].map(gk => { const rs = r.filter(s => (s.grp || '_') === gk); return rs.length ? `<tr class="secrow"><td colspan="${ed ? 5 : 4}">${gk === '_' ? 'Grupsuz' : SUP_GRP[gk]} <span class="sub">${rs.length}</span></td></tr>` + rs.map(s => `<tr data-sid="${s.id}"><td><b style="font-weight:600" class="${s.blacklisted ? 'late-txt' : ''}">${esc(s.name)}</b>${s.kind === 'kargo' ? ' <span class="sub">kargo</span>' : ''}${s.sup_type ? ` <span class="sub">${SUP_TYPE[s.sup_type]}</span>` : ''} ${supAppPill(s.approval)}${supRiskPill(s)}${s.score != null ? ` <span class="sub">${fmtQ(s.score)} puan</span>` : ''}${(s.cert_tags || []).length ? `<div class="sub">${s.cert_tags.map(k => SUP_CERT[k] || esc(k)).join(' · ')}</div>` : ''}${karneTxt(KR[s.id]) ? `<div class="sub">Karne: ${karneTxt(KR[s.id])}</div>` : ''}${s.blacklisted ? `<div class="sub late-txt">Kara liste: ${esc(s.blacklist_reason || '')}</div>` : ''}</td><td class="sub">${esc(s.contacts || '')}</td><td>${esc(s.parts || '')}${s.products ? `<div class="sub">${esc(s.products)}</div>` : ''}</td><td class="sub">${esc([s.emails, s.websites].filter(Boolean).join(' · '))}</td>${ed ? `<td class="sub">${nAcc(s.id) ? '🔑 ' + nAcc(s.id) : ''}</td>` : ''}</tr>`).join('') : ''; }).join('')}</tbody><tfoot><tr class="tfoot"><td colspan="${ed ? 5 : 4}">${r.length} firma</td></tr></tfoot></table>` : '<div class="empty">Kayıt yok.</div>';
     rowNav('#ttbl tr[data-sid]', 'sid', 'tedarikciler'); };
   let KR = {};
-  draw(); q('#tq').oninput = draw; q('#tap').onchange = q('#ttp').onchange = draw;
+  draw(); q('#tq').oninput = draw; q('#tap').onchange = q('#ttp').onchange = q('#tcf').onchange = draw;
   supKarne().then(K => { KR = K; q('#ttbl') && draw(); });
   qa('#tgrp button').forEach(b => b.onclick = () => { st.grp = b.dataset.g; qa('#tgrp button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
 }
@@ -4877,6 +4907,19 @@ async function openAlimFile(path, bucket = 'alim'){
   if (error || !data) { w && w.close(); return toast('Dosya açılamadı: ' + (error ? error.message : ''), true); }
   if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
 }
+// dosyayı depoya koyar, kaydını yazar; kayıt yazılamazsa depodaki dosya geri silinir
+async function putFile(file, B, TB, prefix, row){
+  const fl = await shrinkReceipt(file);
+  if (fl.size > 10e6) throw new Error('Dosya 10 MB\'tan büyük; daha küçük bir PDF ya da fotoğraf seçin.');
+  const safe = (fl.name || 'dosya').normalize('NFKD').replace(/[^\w.-]+/g, '_').replace(/^\.+/, '').slice(-80) || 'dosya';
+  const path = `${prefix}/${Date.now()}${Math.random().toString(36).slice(2, 6)}-${safe}`;
+  const { error: ue } = await sb.storage.from(B).upload(path, fl, { contentType:fl.type || 'application/octet-stream', upsert:false });
+  if (ue) throw new Error('Dosya yüklenemedi: ' + ue.message);
+  const { error } = await sb.from(TB).insert({ ...row, path, name:file.name.slice(0, 200), size_bytes:fl.size });
+  if (error) { sb.storage.from(B).remove([path]).catch(() => {}); throw error; }
+}
+const canPo = () => can('sales', 'orders', 'muhasebe', 'admin'), canPoAdd = () => can('sales', 'orders', 'admin');
+const REC = { bucket:'belge', table:'record_files' };
 // Belge listesi + yükleme (alım: p/<id>, fatura: f/<id>; checklist: o.bucket 'uretim', o.table checklist_files, c/<id>)
 function fileList(box, files, o){
   if (!box) return;
@@ -4894,18 +4937,8 @@ function fileList(box, files, o){
   inp && (inp.onchange = async () => {
     const file = inp.files[0]; if (!file) return;
     const lab = inp.closest('label'), kind = q('.fup select', box).value; lab.classList.add('busy');
-    let path = null;
-    try {
-      const fl = await shrinkReceipt(file);
-      if (fl.size > 10e6) throw new Error('Dosya 10 MB\'tan büyük; daha küçük bir PDF ya da fotoğraf seçin.');
-      const safe = (fl.name || 'dosya').normalize('NFKD').replace(/[^\w.-]+/g, '_').replace(/^\.+/, '').slice(-80) || 'dosya';
-      path = `${o.prefix}/${Date.now()}${Math.random().toString(36).slice(2, 6)}-${safe}`;
-      const { error: ue } = await sb.storage.from(B).upload(path, fl, { contentType:fl.type || 'application/octet-stream', upsert:false });
-      if (ue) { path = null; throw new Error('Dosya yüklenemedi: ' + ue.message); }
-      const { error } = await sb.from(TB).insert({ ...o.link, kind, path, name:file.name.slice(0, 200), size_bytes:fl.size });
-      if (error) throw error;
-      toast('Belge eklendi'); o.reload();
-    } catch (x) { if (path) sb.storage.from(B).remove([path]).catch(() => {}); lab.classList.remove('busy'); toast(dbErr(x), true); }
+    try { await putFile(file, B, TB, o.prefix, { ...o.link, kind }); toast('Belge eklendi'); o.reload(); }
+    catch (x) { lab.classList.remove('busy'); toast(dbErr(x), true); }
   });
 }
 
@@ -5977,8 +6010,9 @@ const egPill = t => egLate(t) ? '<span class="pill sp-high">Gecikti</span>' : eg
 let egF = { q:'', who:'', dep:'', sc:'', st:'', y:String(new Date().getFullYear()), me:false };
 async function viewTrainings(){
   const ed = can('kalite', 'admin'), bud = can('muhasebe', 'admin', 'sales'), me = S.profile.id;
-  const [a, c, pn, ppl] = await Promise.all([sb.from('q_trainings').select('*').order('code'), bud ? sb.from('q_training_costs').select('*') : Promise.resolve({ data:[] }),
+  const [fc, a, c, pn, ppl] = await Promise.all([sb.from('record_files').select('training_id').not('training_id', 'is', null), sb.from('q_trainings').select('*').order('code'), bud ? sb.from('q_training_costs').select('*') : Promise.resolve({ data:[] }),
     kysPNames().catch(() => []), ed ? people().catch(() => []) : Promise.resolve([])]);
+  const FN = {}; (fc.data || []).forEach(x => { FN[x.training_id] = (FN[x.training_id] || 0) + 1; });
   let T = a.data || [], C = Object.fromEntries((c.data || []).map(x => [x.training_id, x])), mode = null;
   const pName = id => { const p = (pn || []).find(x => x.id === id); return p ? p.code + ' · ' + (p.tag || p.name) : ''; };
   const who = t => t.person_name || (t.scope === 'sirket' ? 'Tüm ekip' : '');
@@ -6003,11 +6037,15 @@ async function viewTrainings(){
         <td>${esc(t.kind || '')}</td><td>${esc(t.scope === 'proje' ? pName(t.project_id) || 'Proje' : EG_SCOPE[t.scope] || '')}</td><td class="nw">${t.planned_date ? fmtD(t.planned_date) : esc(t.planned_text || '—')}</td>
         <td class="nw">${egPill(t)}${t.status === 'iptal' && t.cancel_reason ? `<div class="sub" style="white-space:normal">${esc(t.cancel_reason)}</div>` : ''}${t.done_date ? `<div class="sub">${fmtD(t.done_date)}</div>` : ''}</td><td class="num">${t.duration_hours != null ? kFmt(+t.duration_hours) + ' sa' : ''}</td>
         <td class="nw">${t.valid_until ? fmtD(t.valid_until) : t.repeat_months ? t.repeat_months + ' ayda bir' : ''}</td>${bud ? `<td class="num nw">${x ? `${x.budget != null ? fmtMoney(x.budget, x.currency) : '—'}<div class="sub">${x.spent != null ? fmtMoney(x.spent, x.currency) : ''}</div>` : ''}</td>` : ''}
-        <td class="nw">${t.person_id === me && t.status === 'planlandi' ? '<button type="button" class="btn sm primary" data-a="d">Tamamladım</button> ' : ''}${ed ? '<button type="button" class="btn sm" data-a="e">Düzenle</button>' : bud ? '<button type="button" class="btn sm" data-a="b">Bütçe</button>' : ''}${!ed && t.status === 'talep' && t.requested_by === me ? ' <button type="button" class="btn sm" data-a="x">Talebi sil</button>' : ''}</td></tr>`; }).join('')}</tbody></table></div>`
+        <td class="nw">${ed || t.person_id === me ? `<button type="button" class="btn sm" data-a="f" title="Sertifika / belge">📎 ${FN[t.id] || 'Sertifika'}</button> ` : ''}${t.person_id === me && t.status === 'planlandi' ? '<button type="button" class="btn sm primary" data-a="d">Tamamladım</button> ' : ''}${ed ? '<button type="button" class="btn sm" data-a="e">Düzenle</button>' : bud ? '<button type="button" class="btn sm" data-a="b">Bütçe</button>' : ''}${!ed && t.status === 'talep' && t.requested_by === me ? ' <button type="button" class="btn sm" data-a="x">Talebi sil</button>' : ''}</td></tr>`; }).join('')}</tbody></table></div>`
       : `<div class="empty">${T.length ? 'Bu süzgeçle eğitim yok.' : 'Henüz eğitim kaydı yok.'}</div>`; };
   const drawP = () => { const p = q('#egp'); if (!mode) return (p.innerHTML = ''); const t = mode.t || {}, x = (mode.t && C[mode.t.id]) || {}, v = k => esc(t[k] ?? ''), today0 = today();
     const sel = (id, o, cur) => `<select id="${id}">${o.map(([k, l]) => `<option value="${esc(k)}" ${String(cur ?? '') === String(k) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
     const budF = bud ? `<label>Bütçe<input type="number" step="any" min="0" id="egb" value="${esc(x.budget ?? '')}"></label><label>Harcanan<input type="number" step="any" min="0" id="egs" value="${esc(x.spent ?? '')}"></label><label>Para birimi${sel('egc', [['TRY', 'TRY'], ['USD', 'USD'], ['EUR', 'EUR']], x.currency || 'TRY')}</label>` : '';
+    if (mode.k === 'f') { p.innerHTML = `<section class="panel mt"><h2>${esc(t.code)} · ${esc(t.topic)} · sertifika</h2><div id="egfl"></div><p class="note">Yalnız eğitimi alan kişi, Kalite ve Yönetici görür. Yanlış yüklenen dosyayı Yönetici siler.</p><p><button type="button" class="btn" data-a="c">Kapat</button></p></section>`;
+      const lf = async () => { const { data, error } = await sb.from('record_files').select('*').eq('training_id', t.id).order('id'); if (!q('#egfl')) return; if (error) return toast(dbErr(error), true); FN[t.id] = (data || []).length; drawT();
+        fileList(q('#egfl'), data || [], { ...REC, kinds:{ sertifika:'Sertifika', diger:'Diğer' }, kind:'sertifika', prefix:'e/' + t.id, link:{ training_id:t.id }, canAdd:true, canDel:() => can('admin'), empty:'Sertifika eklenmemiş.', reload:lf }); };
+      lf(); return p.scrollIntoView({ block:'nearest' }); }
     if (mode.k === 'd') p.innerHTML = `<section class="panel mt"><h2>${esc(t.code)} · ${esc(t.topic)} · tamamlandı</h2><form id="egf" class="kys" novalidate><div class="fgrid"><label>Tamamlanma tarihi<input type="date" id="egdd" value="${today0}" max="${today0}"></label><label>Süre (saat)<input type="number" step="0.5" min="0" id="egdh" value="${v('duration_hours')}"></label><label class="w3">Not <span class="hint">sertifika, kanıt yeri…</span><input type="text" id="egdn" maxlength="500"></label></div><p><button class="btn primary">Kaydet</button> <button type="button" class="btn" data-a="c">Vazgeç</button></p></form></section>`;
     else if (mode.k === 'b') p.innerHTML = `<section class="panel mt"><h2>${esc(t.code)} · ${esc(t.topic)} · bütçe</h2><form id="egf" class="kys" novalidate><div class="fgrid">${budF}</div><p><button class="btn primary">Kaydet</button> <button type="button" class="btn" data-a="c">Vazgeç</button></p></form></section>`;
     else if (mode.k === 'r') p.innerHTML = `<section class="panel mt"><h2>Eğitim talebi</h2><p class="note" style="margin-top:0">Talep Kalite'ye düşer; planlanınca listede "Planlandı" olur.</p><form id="egf" class="kys" novalidate><div class="fgrid">

@@ -803,6 +803,11 @@ table.cltab td.clact .btn{padding:2px 7px;min-height:28px;margin-left:2px}
 .kys .ftable .krdel{padding:0 8px;line-height:1.3;min-height:24px}
 @media print{.kys .ftable textarea.ag{min-width:0}.kys .ftable th,.kys .ftable td{padding:3px 4px;font-size:9px;overflow-wrap:anywhere}.kys .ftable textarea{font-size:9px}}
 .qcx{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:8px;white-space:normal;text-align:left}.qcx .f{min-width:220px;flex:1}
+.bc-top{flex-wrap:wrap}
+.flab{font-size:13px;font-weight:600;margin-bottom:4px}.certs label{font-size:14px}
+.bwait{outline:1px dashed var(--line);outline-offset:-1px}
+.pstq{font-size:12.5px;min-height:30px;padding:3px 6px;max-width:170px}.pstqc{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;margin-top:6px}.pstqc[hidden]{display:none}
+.certs{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:4px;font-weight:450}.certs label{display:inline-flex;gap:6px;align-items:center}
 .kys .signs{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));border:1px solid var(--line);margin-top:16px}
 .kys .signs div{padding:8px 12px;border-left:1px solid var(--line);min-height:74px;font-size:12px;font-weight:650;color:var(--muted)}
 .kys .signs div:first-child{border-left:0}
