@@ -45,4 +45,5 @@ index.html'deki `?v=` değeri her varlık değişikliğinde commit kancası tara
 | 202612011602 | 01.12.2026 16:02 | Web sohbetleri: yeni mesaj bildirimi (ses, sayfa uyarısı, masaüstü bildirimi); menü sayacı ve sekme başlığı canlı güncellenir, okunmamış sohbetlerde "yeni mesaj" etiketi |
 | 202612032240 | 03.12.2026 22:40 | Son hareketler: 821-1759 px arasında ince şerit kalır, tıklanınca panel üstte açılır |
 | 202612221629 | 22.12.2026 16:29 | Hız: açılış sorguları aynı anda başlar (11 ardışık adım yerine tek adım); 33 okuma kuralında yetki işlevi satır başına değil sorgu başına çalışır (SQL canlıda, geri alma dosyasıyla) |
-| 202612222233 | 22.12.2026 22:33 | (bu commit; mesajı bir sonraki commit'te yazılır) |
+| 202612222233 | 22.12.2026 22:33 | Uygunsuzluk: MRB kararı seçmeli (yeniden işleme, tamir, şartlı kabul, tedarikçiye iade, hurda); kapanışta 5 Neden ya da Balık kılçığı aranır; geniş form tabloları baskıya sığar (SQL canlıda, geri alma dosyasıyla) |
+| 202612222245 | 22.12.2026 22:45 | (bu commit; mesajı bir sonraki commit'te yazılır) |
