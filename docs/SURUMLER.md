@@ -44,3 +44,4 @@ index.html'deki `?v=` değeri her varlık değişikliğinde commit kancası tara
 | 202612011112 | 01.12.2026 11:12 | Yardım sayfası: müşteri sohbete fotoğraf ekler (mesaj başına 3, tarayıcıda küçültülür, özel depoda); Web sohbetleri'nde fotoğraflar mesajın içinde görünür, tıklayınca tam boyut |
 | 202612011602 | 01.12.2026 16:02 | Web sohbetleri: yeni mesaj bildirimi (ses, sayfa uyarısı, masaüstü bildirimi); menü sayacı ve sekme başlığı canlı güncellenir, okunmamış sohbetlerde "yeni mesaj" etiketi |
 | 202612032240 | 03.12.2026 22:40 | Son hareketler: 821-1759 px arasında ince şerit kalır, tıklanınca panel üstte açılır |
+| 202612221629 | 22.12.2026 16:29 | (bu commit; mesajı bir sonraki commit'te yazılır) |

@@ -111,6 +111,12 @@ function dbErr(e){
 // ---------------------------------------------------------------- veri
 async function loadAll(){
   S.planRows = null;
+  // hepsi aynı anda başlar: hiçbiri diğerinin sonucunu kullanmaz (yalnız S.profile gerekir)
+  await Promise.all([loadCore(), loadPayments(), loadSupport(), loadRma(), loadPrefs().catch(() => { S.prefs = {}; }),
+    loadStock(true), loadPurCount(), loadStages(), loadExpPending(), loadPlanCount().catch(() => {}), loadAttToday().catch(() => {}), loadQToday().catch(() => {}), loadInterns().catch(() => {})]);
+  if (isCountDay() && can('stock')) sb.rpc('stock_count_notify_me').then(r => { if (r && r.data) loadSupport(); }, () => {});
+}
+async function loadCore(){
   const [d,c,p,k,i] = await Promise.all([
     sb.from('v_deals').select('*').is('deleted_at', null).order('id').range(0, 4999),
     sb.from('customers').select('*').order('name'),
@@ -120,12 +126,9 @@ async function loadAll(){
   ]);
   for (const r of [d,c,p,k,i]) if (r.error) throw r.error;
   S.deals = d.data; S.customers = c.data; S.products = p.data; S.countries = k.data; S.issues = i.data; S.loaded = true;
+}
+async function loadPayments(){
   S.payments = canPay() ? (await fetchAll(() => sb.from('deal_payments').select('*').order('id'))).data || [] : [];
-  await loadSupport();
-  await loadRma();
-  await loadPrefs().catch(() => { S.prefs = {}; });
-  await Promise.all([loadStock(true), loadPurCount(), loadStages(), loadExpPending(), loadPlanCount().catch(() => {}), loadAttToday().catch(() => {}), loadQToday().catch(() => {}), loadInterns().catch(() => {})]);
-  if (isCountDay() && can('stock')) sb.rpc('stock_count_notify_me').then(r => { if (r && r.data) loadSupport(); }, () => {});
 }
 // aylık stok sayımı: her ayın ilk cuması
 const isCountDay = (d = new Date()) => d.getDay() === 5 && d.getDate() <= 7;
@@ -2558,15 +2561,13 @@ async function loadNotifs(){
   S.unread = n.error ? 0 : (n.count || 0); S.notifList = nl.error ? [] : (nl.data || []);
 }
 async function loadSupport(){
-  const { data, error } = await sb.from('support_tickets')
+  const [{ data, error }, ss, st] = await Promise.all([sb.from('support_tickets')
     .select('id,code,subject,category,status,priority,product,customer_name,organization,country,contact_email,assignee,watchers,summary,resolution,tags,gmail_thread_ids,basecamp_urls,opened_at,last_activity_at,last_inbound_at,last_outbound_at,closed_at,created_at,updated_at,deal_id,deal_link_source,ai_updated_at')
-    .order('last_activity_at', { ascending:false }).range(0, 4999);
+    .order('last_activity_at', { ascending:false }).range(0, 4999),
+    sb.from('support_sync_state').select('key,value,updated_at'), sb.from('support_settings').select('key,value'), loadNotifs()]);
   if (error) { S.tickets = S.tickets || []; S.supErr = error.message; return; }
   S.tickets = data; S.supErr = null;
-  await loadNotifs();
-  const ss = await sb.from('support_sync_state').select('key,value,updated_at');
   S.syncAt = Object.fromEntries((ss.data||[]).map(r => [r.key, r.updated_at])); S.syncVal = Object.fromEntries((ss.data||[]).map(r => [r.key, r.value || {}]));
-  const st = await sb.from('support_settings').select('key,value');
   S.supSet = Object.fromEntries((st.data||[]).map(r => [r.key, r.value]));
 }
 // son senkron satırı: 14 saatten eskiyse uyarı (günde 2 çalışma: 09:30 / 16:30)
@@ -3036,9 +3037,10 @@ const canRma = () => can('support','admin');
 const rmaState = { tab:'open', q:'' };
 
 async function loadRma(){
-  const { data, error } = await sb.from('v_rma').select('*').order('requested_at', { ascending:false }).order('id', { ascending:false });
+  const [{ data, error }, w] = await Promise.all([sb.from('v_rma').select('*').order('requested_at', { ascending:false }).order('id', { ascending:false }),
+    sb.from('rma').select('id').eq('root_cause_waived', true)]);
   S.rmas = error ? [] : data; S.rmaErr = error ? error.message : null;
-  const w = await sb.from('rma').select('id').eq('root_cause_waived', true); S.rmaWaived = new Set(w.error ? [] : (w.data || []).map(x => x.id)); // kök nedensiz ilerletilenler (SQL öncesi boş)
+  S.rmaWaived = new Set(w.error ? [] : (w.data || []).map(x => x.id)); // kök nedensiz ilerletilenler (SQL öncesi boş)
 }
 const rmaNoCause = r => (S.rmaWaived || new Set()).has(r.id) && !String(r.root_cause || '').trim() ? ' <span class="pill" style="background:var(--amber-soft);color:var(--amber)">kök neden yok</span>' : '';
 // ürün bazlı geçmiş ortalama tamir süresi (geliş → tamir bitişi), tahmini süre önerisi için
@@ -3630,24 +3632,25 @@ const arrSel = (name, arr, v, blank) => `<select name="${name}">${blank !== unde
 // ---------------------------------------------------------------- yükleme
 async function loadStock(force){
   if (S.stockLoaded && !force) return;
-  const [it, bm, su, pb] = await Promise.all([
+  const [it, bm, su, pb, pl] = await Promise.all([
     sb.from('stock_items').select('*').order('name').range(0, 9999),
     sb.from('boms').select('*').order('kind').order('name'),
     sb.from('suppliers').select('id,name,kind,grp,blacklisted,blacklist_reason,approval').order('name'),
     sb.from('pcb_boards').select('*').order('pcb').order('version'),
+    fetchAll(() => sb.from('bom_lines').select('item_id,bom_id').order('id')),
   ]);
   S.items = it.data || []; S.boms = bm.data || []; S.suppliers = su.data || []; S.pcbs = pb.data || [];
-  const pl = await fetchAll(() => sb.from('bom_lines').select('item_id,bom_id').order('id'));
   const prodB = new Set(S.boms.filter(b => b.kind === 'product').map(b => b.id));
   S.prodItemIds = new Set((pl.data || []).filter(l => l.item_id != null && prodB.has(l.bom_id)).map(l => l.item_id));
   S.bomLineN = {}; (pl.data || []).forEach(l => S.bomLineN[l.bom_id] = (S.bomLineN[l.bom_id] || 0) + 1);
   S.stockLoaded = true;
 }
 async function loadPurCount(){
-  const r = await sb.from('purchases').select('id,kind,item_name,project,qty,total,currency,urgency,status,requested_at,requester,requester_name,created_by,expected_at').in('status', PUR_OPEN).order('requested_at', { ascending:false }).range(0, 999);
+  const [r, k] = await Promise.all([sb.from('purchases').select('id,kind,item_name,project,qty,total,currency,urgency,status,requested_at,requester,requester_name,created_by,expected_at').in('status', PUR_OPEN).order('requested_at', { ascending:false }).range(0, 999),
+    canIns() ? sb.from('purchases').select('id,item_name,qty,supplier_id,supplier_text,purchased_at').eq('inspection_status', 'bekliyor').order('purchased_at') : null]);
   S.purOpenList = r.error ? [] : (r.data || []);
   S.purOpen = S.purOpenList.filter(p => p.kind === 'alim' && PUR_WAIT.includes(p.status)).length;
-  if (canIns()) { const k = await sb.from('purchases').select('id,item_name,qty,supplier_id,supplier_text,purchased_at').eq('inspection_status', 'bekliyor').order('purchased_at'); S.insPending = k.error ? [] : k.data || []; }
+  if (k) S.insPending = k.error ? [] : k.data || [];
 }
 const itemById = id => (S.items || []).find(i => i.id === id);
 const supName = id => (S.suppliers || []).find(s => s.id === id)?.name || '';
