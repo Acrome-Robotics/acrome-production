@@ -225,6 +225,7 @@ const ICON = {
   wrench: svgI('<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/>'),
   cart: svgI('<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M3 4h2l2.4 11h11.2L21 8H6.2"/>'),
   box: svgI('<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>'),
+  search: svgI('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>'),
   home: svgI('<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'),
   gear: svgI('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
   report: svgI('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 17v-3M12 17v-6M16 17v-2"/>'),
@@ -244,6 +245,35 @@ function goBack(){ if (NAV_DEPTH > 0) { NAV_DEPTH--; NAV_BACK = true; history.ba
 function rowNav(sel, key, base){ qa(sel).forEach(tr => { const h = '#/' + base + '/' + tr.dataset[key], td = [...tr.cells].find(c => c.textContent.trim() && !c.querySelector('a,button,input,select'));
   if (td) td.innerHTML = `<a class="rowlink" href="${h}">${td.innerHTML}</a>`;
   tr.onclick = e => { if (!e.target.closest('a,button,input,select,textarea,label') && !getSelection().toString()) location.hash = h; }; }); }
+// menüde ara: yalnız menü satırlarını süzer (kayıt araması üst çubukta); sayfa değişince temizlenir
+let navQ = '';
+function navFilter(){
+  const words = gsFold(navQ).split(/\s+/).filter(Boolean), on = words.length > 0, own = a => gsFold(a.querySelector('span:not(.count)')?.textContent || a.firstChild.textContent), all = [];
+  q('.nav').classList.toggle('filt', on);
+  qa('.nav a').forEach(a => { const g = a.closest('.ngroup'), hay = gsFold(g ? g.dataset.g : '') + ' ' + own(a);
+    a.hidden = on && !words.every(w => hay.includes(w)); a.classList.remove('nhit'); if (!a.hidden) all.push(a); });
+  qa('.ngroup').forEach(g => { g.hidden = on && ![...g.querySelectorAll('a')].some(a => !a.hidden); });
+  q('#navnone').hidden = !on || all.length > 0;
+  if (!on) return null;
+  const hit = all[0];   // Enter'ın açacağı satır: görünen ilk satır
+  hit && hit.classList.add('nhit'); return hit;
+}
+function navBind(focus, openMenu){
+  const i = q('#navq'); if (!i) return;
+  const clear = () => { navQ = i.value = ''; navFilter(); };
+  i.oninput = () => { navQ = i.value; navFilter(); };
+  i.onkeydown = e => {
+    if (e.key === 'Escape' && navQ) { e.preventDefault(); e.stopPropagation(); clear(); }
+    else if (e.key === 'Enter') { e.preventDefault(); const h = navFilter(); if (h) h.click(); }
+    else if (e.key === 'ArrowDown') { const a = qa('.nav a').find(x => x.offsetParent); if (a) { e.preventDefault(); a.focus(); } } };
+  q('.nav').onkeydown = e => { if (!navQ || !/^Arrow(Up|Down)$/.test(e.key)) return; const L = qa('.nav a').filter(x => x.offsetParent), n = L.indexOf(document.activeElement); if (n < 0) return;
+    e.preventDefault(); const x = L[n + (e.key === 'ArrowDown' ? 1 : -1)]; x ? x.focus() : e.key === 'ArrowUp' && i.focus(); };
+  q('.nav').addEventListener('click', e => { if (e.target.closest('a') && !e.ctrlKey && !e.metaKey && !e.shiftKey) clear(); });
+  q('#navqb').onclick = () => { openMenu(); i.focus(); };
+  q('#navgs').onclick = () => { const v = navQ, g = q('#gq'); clear(); q('#side').classList.remove('open'); q('#menu').setAttribute('aria-expanded', 'false'); g.value = v; g.focus(); g.dispatchEvent(new Event('input', { bubbles:true })); };
+  if (focus) { i.focus(); i.setSelectionRange(navQ.length, navQ.length); }
+  if (navQ) navFilter();
+}
 function shell(active, html){
   S._dirty = false;   // yeni çizilen sayfada yazılmış bir şey yok (canlı tazeleme bunu bekler)
   const cnt = st => S.deals.filter(d => d.status === st).length;
@@ -335,10 +365,13 @@ function shell(active, html){
   const todayHot = staffOnly() ? 0 : todayCount();
   const home = staffOnly() ? '#/calisma-plani' : '#/bugun';
   S._navAll = nav.flatMap(([g, , items]) => items.filter(n => n[0]).map(n => ({ k:n[0], t:String(n[1]).replace(/<[^>]+>/g, ''), g })));
+  const navF = (document.activeElement || {}).id === 'navq'; if (!navF) navQ = '';   // canlı tazelemede yazılan kaybolmasın
   $app.innerHTML = `<a class="skip" href="#main">İçeriğe geç</a><div class="topbar"><a class="brand homelink" href="${home}" style="padding:0" title="Ana sayfa">${logo()} Acrome</a><button class="btn sm" id="menu" aria-expanded="false">Menü</button></div>
   <div class="shell${sideClosed() ? ' side-min' : ''}"><aside class="side" id="side"><button class="btn sm side-close" id="sideclose" type="button">Kapat ✕</button>
     <a class="brand homelink" href="${home}" title="Ana sayfa">${logo()}<div>Acrome<small>ERP App</small></div></a>
     <button type="button" class="iconbtn sidetog" id="sidetog" aria-controls="side" aria-expanded="${!sideClosed()}" aria-label="Menüyü ${sideClosed() ? 'aç' : 'küçült'}" title="Menüyü ${sideClosed() ? 'aç' : 'küçült'}">${sideClosed() ? '»' : '«'}</button>
+    ${staffOnly() ? '' : `<div class="navq">${ICON.search}<input id="navq" type="search" value="${esc(navQ)}" placeholder="Menüde ara…" aria-label="Menüde ara" autocomplete="off"></div><button type="button" class="iconbtn navqb" id="navqb" aria-label="Menüde ara" title="Menüde ara">${ICON.search}</button>
+    <div class="navnone" id="navnone" role="status" hidden>Menüde bulunamadı. <button type="button" class="linkbtn" id="navgs">Kayıtlarda ara</button></div>`}
     <nav class="nav">${staffOnly() ? '' : `<a href="#/bugun" class="ntop ${active==='bugun'?'on':''}" title="Bugün">${ICON.home}<span>Bugün</span><span class="count${todayHot?' hot':''}">${todayHot||''}</span></a>`}${nav.map(([g, ic, items]) => { const cur = items.some(n => (n[5] || n[0]) === active), closed = !cur && (navClosed().includes(g) || matchMedia('(max-width:820px)').matches), hot = items.reduce((a, n) => a + (n[3] === 'hot' ? (+n[2] || 0) : 0), 0);
       return `<div class="ngroup${cur ? ' cur' : ''}${closed ? ' closed' : ''}" data-g="${g}"><button class="nhead" type="button" aria-expanded="${!closed}" title="${g}">${ICON[ic]||''}<span>${g}</span>${closed && hot ? `<span class="gcount">${hot}</span>` : ''}${ICON.chev}</button><div class="nitems">${items.map(n => n[0] ? `<a href="#/${n[0]}" class="${active===(n[5]||n[0])?'on':''}${n[4]==='sub'?' sub2':''}">${n[1]}<span class="count${n[3]==='hot'&&n[2]?' hot':''}">${n[2]||''}</span></a>` : `<span class="nsoon">${n[1]}</span>`).join('')}</div></div>`; }).join('')}</nav>
     <div class="me"><b>${esc(S.profile.full_name || S.profile.email)}</b>${esc(roleLabel(S.profile))} · <button class="linkbtn" id="lo">Çıkış</button>${realAdmin() ? ` · <a href="#/rol-onizleme">Rol önizleme</a>` : ''}<div class="prefs">${themeSwitch()}</div></div>
@@ -349,7 +382,8 @@ function shell(active, html){
   const sh = q('.shell'), st = q('#sidetog');
   const sideSet = c => { sh.classList.toggle('side-min', c); st.setAttribute('aria-expanded', String(!c)); st.title = 'Menüyü ' + (c ? 'aç' : 'küçült'); st.setAttribute('aria-label', st.title); st.textContent = c ? '»' : '«'; savePref('side_closed', c); };
   st.onclick = () => sideSet(!sh.classList.contains('side-min'));
-  qa('.nhead').forEach(h => h.onclick = () => { const g = h.parentNode, k = g.dataset.g, set = new Set(navClosed());
+  navBind(navF, () => sideSet(false));
+  qa('.nhead').forEach(h => h.onclick = () => { if (navQ) return; const g = h.parentNode, k = g.dataset.g, set = new Set(navClosed());
     if (sh.classList.contains('side-min') && matchMedia('(min-width:821px)').matches) { sideSet(false); if (!g.classList.contains('closed')) return; }   // ikon şeridinde grup ikonu menüyü açar
     g.classList.toggle('closed'); const c = g.classList.contains('closed'); h.setAttribute('aria-expanded', !c); c ? set.add(k) : set.delete(k);
     try { localStorage.setItem('navClosed', JSON.stringify([...set])); } catch {} });

@@ -981,6 +981,19 @@ a.rowlink{color:inherit;text-decoration:none;display:block}a.rowlink:hover{text-
   .side-min .nav a.ntop .count,.side-min .nhead .gcount{position:absolute;top:1px;right:2px;margin:0;font-size:10px;padding:0 4px;min-width:0;line-height:1.5}
   .side-min .nhead svg,.side-min .nav a.ntop svg{width:18px;height:18px}
 }
+/* sol menüde arama: menü kayarken üstte kalır; ikon şeridinde yalnız büyüteç */
+.navq{position:sticky;top:-20px;z-index:1;background:var(--surface);margin:4px 0 6px;padding:4px 0}
+.navq input{width:100%;padding-left:32px}
+.navq svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:var(--muted);pointer-events:none}
+.navqb{display:none}
+.navnone{padding:6px 10px;font-size:13px;color:var(--muted)}
+.nav a[hidden],.nav .ngroup[hidden],.navnone[hidden]{display:none}
+.nav.filt .ngroup .nitems{display:block}
+.nav.filt .nhead{cursor:default}
+.nav.filt .nhead .chev,.nav.filt .nhead .gcount{display:none}
+.nav a.nhit{box-shadow:inset 0 0 0 1px var(--line);background:var(--soft)}
+@media (min-width:821px){.side-min .navq,.side-min .navnone{display:none}.side-min .nav.filt .ngroup .nitems{display:none}.side-min .navqb{display:block;margin:0 auto 6px}.side-min .navqb svg{width:18px;height:18px;display:block}}
+@media (max-width:820px){.navq{position:relative;top:0}}
 
 /* canlı tazeleme şeridi: yeni sürüm / güncel veri */
 .upbar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--surface);padding:10px 12px 10px 16px;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.25);font-size:14px;max-width:calc(100vw - 32px)}
