@@ -5472,6 +5472,7 @@ const NCR_CTRL = ['Giriş muayenesi %100', 'Örneklemeli muayene', 'Kaynağında
 const NCR_UNIT = ['Mekanik montaj', 'Elektronik', 'Yazılım / test', 'Tasarım', 'Tedarik ve giriş kontrol', 'Paketleme / sevkiyat', 'Destek / RMA'];
 const NCR_SEV = { kritik:'Kritik', major:'Majör', minor:'Minör' };
 const RCA_F = { '5 Neden':['1. Neden?', '2. Neden?', '3. Neden?', '4. Neden?', '5. Neden?'], 'Balık kılçığı':['İnsan', 'Makine / ekipman', 'Malzeme', 'Yöntem', 'Ölçüm', 'Ortam'] };
+const NCR_MRB = { yeniden_isleme:'Yeniden işleme', tamir:'Tamir', sartli_kabul:'Şartlı kabul', iade:'Tedarikçiye iade', hurda:'Hurda' };
 const SUP_APP = { onayli:'Onaylı', sartli:'Şartlı onaylı', aday:'Aday', onaysiz:'Onaysız' };
 const supAppPill = a => a ? `<span class="pill qp-${a}">${SUP_APP[a] || esc(a)}</span>` : '';
 const ncrPill = st => `<span class="pill ${st === 'kapali' ? 'rp-done' : st === 'iptal' ? 'st-archived' : st === 'dogrulama' ? 'rp-in' : 'rp-out'}">${NCR_ST[st] || esc(st)}</span>`;
@@ -5569,22 +5570,22 @@ async function viewNcr(id, arg){
     <fieldset ${ed ? '' : 'disabled'} class="plainfs"><h2>Sorumluluk ve hemen alınan önlem</h2>
       <div class="row r4">${psel('responsible', 'Sorumlu')}<label class="f">Durum<select name="status">${opt(NCR_ST, n.status)}</select></label><div style="grid-column:span 2">${ta('containment', 'Hemen alınan önlem', 2)}</div></div>
       <h2>MRB kararı</h2>
-      <div class="row r4">${tx('mrb_date', 'MRB tarihi', '', 'date')}<label class="f" style="grid-column:span 2">Karar yetkilisi / MRB üyeleri<input type="text" name="mrb_members" maxlength="300" value="${v('mrb_members')}"></label><label class="f">Müşteri yazılı onayı<select name="customer_approval">${opt({ false:'Gerekmiyor', true:'Gerekli' }, n.customer_approval == null ? '' : String(n.customer_approval), '—')}</select></label></div>
-      <div class="row r2">${ta('mrb_decision', 'Karar, gerekçe ve talimat', 2)}<div>${tx('customer_approval_ref', 'Müşteri onay yazısı', 'tarih / ek')}<label class="f">Müşteriye rapor<select name="customer_report">${opt({ false:'Gerekmiyor', true:'Gerekli' }, n.customer_report == null ? '' : String(n.customer_report), '—')}</select></label></div></div>
+      <div class="row r4">${tx('mrb_date', 'MRB tarihi', '', 'date')}<label class="f">Karar<select name="mrb_type">${opt(NCR_MRB, n.mrb_type, '—')}</select></label><label class="f">Karar yetkilisi / MRB üyeleri<input type="text" name="mrb_members" maxlength="300" value="${v('mrb_members')}"></label><label class="f">Müşteri yazılı onayı<select name="customer_approval">${opt({ false:'Gerekmiyor', true:'Gerekli' }, n.customer_approval == null ? '' : String(n.customer_approval), '—')}</select></label></div>
+      <div class="row r2">${ta('mrb_decision', 'Gerekçe ve talimat', 2)}<div>${tx('customer_approval_ref', 'Müşteri onay yazısı', 'tarih / ek')}<label class="f">Müşteriye rapor<select name="customer_report">${opt({ false:'Gerekmiyor', true:'Gerekli' }, n.customer_report == null ? '' : String(n.customer_report), '—')}</select></label></div></div>
       <h2>Kök neden analizi</h2>
-      <div class="row r4"><label class="f">Yöntem<select name="rca_method">${opt(Object.keys(RCA_F).concat('8D', 'Diğer'), n.rca_method, '—')}</select></label><div style="grid-column:span 3" id="rcabox">${n.rca_method ? rcaBox(n.rca_method, n.rca_text) : '<p class="note" style="margin:0">Yöntem seçince analiz alanları açılır.</p>'}</div></div>
+      <div class="row r4"><label class="f">Yöntem<select name="rca_method">${opt([...Object.keys(RCA_F), '8D', ['Diğer', 'Beyin fırtınası / diğer (ön çalışma)']], n.rca_method, '—')}</select></label><div style="grid-column:span 3" id="rcabox">${n.rca_method ? rcaBox(n.rca_method, n.rca_text) : '<p class="note" style="margin:0">Yöntem seçince analiz alanları açılır.</p>'}</div></div>
       ${ta('root_cause', 'Belirlenen kök neden', 2)}
       <h2>Düzeltici faaliyet</h2>
       <div class="row r4"><div style="grid-column:span 4">${ta('corrective_action', 'Faaliyet', 3)}</div></div>
       <div class="row r4">${psel('action_owner', 'Faaliyet sorumlusu')}${tx('action_due', 'Termin', '', 'date')}${tx('action_done_at', 'Tamamlanma tarihi', '', 'date')}<span></span></div>
       <h2>Doğrulama ve kapanış</h2>
       <div class="row r4"><div style="grid-column:span 2">${ta('verify_method', 'Doğrulama nasıl yapıldı', 2, 'tekrar test, kontrol, izleme süresi')}</div><label class="f">Sonuç<select name="verify_result">${opt({ etkin:'Etkin', etkin_degil:'Etkin değil' }, n.verify_result, '—')}</select></label><div>${tx('verified_by', 'Doğrulayan', '', 'text', 'qppl')}${tx('verified_at', 'Doğrulama tarihi', '', 'date')}</div></div>
-      <p class="note">Kayıt "Kapandı" yapılırken doğrulayan, doğrulama tarihi ve "Etkin" sonucu aranır.</p></fieldset>
+      <p class="note">Kayıt "Kapandı" yapılırken 5 Neden ya da Balık kılçığı analizi, doğrulayan, doğrulama tarihi ve "Etkin" sonucu aranır.</p></fieldset>
     ${basic ? `<p><button class="btn primary">${id ? 'Kaydet' : 'Kaydı aç'}</button></p>` : ''}</form>
   <datalist id="qppl">${ppl.map(p => `<option value="${esc(p)}">`).join('')}</datalist>`);
   const f = q('#nf'), el = k => f.elements[k], g = k => el(k).value.trim() || null, tri = k => el(k).value === '' ? null : el(k).value === 'true';
   const pname = k => { const i = el(k + '_id').value; return i ? (pe.find(p => p.id === i) || {}).name || null : n[k + '_id'] ? null : n[k] || null; };
-  el('rca_method').onchange = () => { const t = qa('[data-rca]', f).map(x => x.value.trim()).filter(Boolean).join(' · '); q('#rcabox').innerHTML = el('rca_method').value ? rcaBox(el('rca_method').value, RCA_F[el('rca_method').value] ? '' : t) : ''; };
+  el('rca_method').onchange = () => { const t = qa('[data-rca]', f).map(x => x.value.trim()).filter(Boolean).join(' · '); q('#rcabox').innerHTML = el('rca_method').value ? rcaBox(el('rca_method').value, RCA_F[el('rca_method').value] ? '' : t) + (RCA_F[el('rca_method').value] && t ? `<p class="note">Önceki analiz metni (kaydedince silinir, gerekeni yukarıdaki alanlara taşıyın): ${esc(t)}</p>` : '') : ''; };
   f.onsubmit = e => { e.preventDefault(); return busy(e, async () => {
     if (!g('title') || g('title').length < 3) return toast('Konu girin', true);
     const o = { title:g('title'), opened_at:g('opened_at') || today(), source_kind:el('source_kind').value, description:g('description'), product:g('product'), item_ident:g('item_ident'), qty:num0(g('qty')), hold_location:g('hold_location'),
@@ -5593,7 +5594,7 @@ async function viewNcr(id, arg){
     if (!id) Object.assign(o, { source_id:n.source_id || null, source_ref:n.source_ref || null });
     if (ed) { const m = el('rca_method').value || null, rc = qa('[data-rca]', f);
       Object.assign(o, { status:el('status').value, responsible:pname('responsible'), responsible_id:el('responsible_id').value || null, containment:g('containment'), rca_method:m, root_cause:g('root_cause'),
-        mrb_date:g('mrb_date'), mrb_members:g('mrb_members'), mrb_decision:g('mrb_decision'), customer_approval:tri('customer_approval'), customer_approval_ref:g('customer_approval_ref'), customer_report:tri('customer_report'),
+        mrb_date:g('mrb_date'), mrb_members:g('mrb_members'), mrb_type:el('mrb_type').value || null, mrb_decision:g('mrb_decision'), customer_approval:tri('customer_approval'), customer_approval_ref:g('customer_approval_ref'), customer_report:tri('customer_report'),
         rca_text:(RCA_F[m] ? rc.filter(x => x.value.trim()).map(x => `${x.dataset.rca}: ${x.value.trim()}`).join('\n') : rc.map(x => x.value.trim()).join('\n')) || null,
         corrective_action:g('corrective_action'), action_owner:pname('action_owner'), action_owner_id:el('action_owner_id').value || null, action_due:g('action_due'), action_done_at:g('action_done_at'),
         verify_method:g('verify_method'), verify_result:g('verify_result'), verified_by:g('verified_by'), verified_at:g('verified_at') }); }
