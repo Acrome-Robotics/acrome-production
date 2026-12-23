@@ -386,6 +386,7 @@ function shell(active, html){
   q('#lo').onclick = () => sb.auth.signOut();
   q('#gback') && (q('#gback').onclick = goBack);
   q('#pvexit') && (q('#pvexit').onclick = () => { try { localStorage.removeItem(PV_KEY); } catch {} location.hash = '#/kullanicilar'; location.reload(); });
+  { const n = q('.y-tabs nav'), o = n && q('a.on', n); if (o && n.scrollWidth > n.clientWidth) n.scrollLeft = o.offsetLeft - n.offsetLeft - (n.clientWidth - o.offsetWidth) / 2; }   // telefonda seçili sekme görünür kalsın
   const sh = q('.shell'), st = q('#sidetog');
   const sideSet = c => { if (!st) return; sh.classList.toggle('side-min', c); st.setAttribute('aria-expanded', String(!c)); st.title = 'Menüyü ' + (c ? 'aç' : 'küçült'); st.setAttribute('aria-label', st.title); st.textContent = c ? '»' : '«'; savePref('side_closed', c); };
   if (st) st.onclick = () => sideSet(!sh.classList.contains('side-min'));
@@ -1111,6 +1112,7 @@ const prodCostCell = (m, id) => { if (m === undefined) return '<span class="sub"
 function viewList(tab){
   if (tab === 'waiting' && yOn('kayitlar/waiting')) return yWait();
   if (tab === 'pipeline' && yOn('kayitlar/pipeline')) return yPipe();
+  if (tab === 'all' && yOn('kayitlar/all') && !yQuery()) return yAll();
   const T = today();
   let PC;
   // sekmeler bölüme göre: Üretim'den girilen sayfada satış sekmeleri yok (sol menüde bölüm değişmesin)
@@ -1665,7 +1667,9 @@ function fillHat(id){
 // Eski görünümün yanında durur: aynı veriyi okur, kayıtları mevcut sayfalar ve işlevlerle yazar (kendi yazma yolu yok).
 // Kişi istediği an geri döner; seçim user_prefs 'yeni_gorunum' (false = eski), sayfa başına Görsel / Tablo seçimi 'yeni_tablo'.
 const yeni = () => !!S.profile && !staffOnly() && !extOnly() && (S.prefs || {}).yeni_gorunum !== false;
-const Y_PAGES = ['bugun', 'kayitlar/waiting', 'kayitlar/pipeline', 'support', 'rma', 'uygunsuzluk', 'bom', 'mekanik-stok', 'elektronik-stok'];
+const Y_PAGES = ['bugun', 'kayitlar/waiting', 'kayitlar/pipeline', 'support', 'rma', 'uygunsuzluk', 'bom', 'mekanik-stok', 'elektronik-stok', 'alimlar', 'tedarikciler', 'tahsilat', 'kayitlar/all', 'calisma-plani', 'kalite'];
+// başka sayfadan süzgeçle gelen bağlantı (?siparis=, ?plan=) eski tabloda açılır: süzgeçler orada
+const yQuery = () => location.hash.includes('?');
 const yTablo = k => !!((S.prefs || {}).yeni_tablo || {})[k];
 const yOn = k => yeni() && !yTablo(k);
 document.addEventListener('click', e => {
@@ -1674,6 +1678,7 @@ document.addEventListener('click', e => {
   if (S._dirty) return toast('Bu sayfada kaydedilmemiş yazı var. Önce kaydedin ya da vazgeçin.', true);
   if (b.dataset.yg) { const on = b.dataset.yg === '1'; savePref('yeni_gorunum', on); toast(on ? 'Yeni görünüm açıldı' : 'Eski görünüme dönüldü'); }
   else { const [k, v] = b.dataset.yt.split(':'); savePref('yeni_tablo', { ...((S.prefs || {}).yeni_tablo || {}), [k]:v === '1' }); }
+  if (b.dataset.yt && yQuery()) return void (location.hash = location.hash.split('?')[0]);
   route(); });
 // menü: raporlar kendi bölümünde, 'Veri' Ayarlar olur; "Yeni …" sayfaları sekme değil sağda düğme
 const Y_MOVE = { rapor:'Satış', gonderim:'Üretim', 'tahsilat-rapor':'Satış', 'rma-rapor':'Support', 'support-rapor':'Support', 'alim-rapor':'Alımlar', stajyerler:'Ekip' };
@@ -1684,7 +1689,7 @@ function yNav(nav, active){
   const isNew = n => /(^|-)yeni$/.test(n[0]), hot = items => items.reduce((a, n) => a + (n[3] === 'hot' ? +n[2] || 0 : 0), 0);
   const link = (h, ic, t, o, c) => `<a href="#/${h}" class="${o ? 'on' : ''}"${o ? ' aria-current="page"' : ''}>${ic}<span>${t}</span>${c ? `<span class="count hot" aria-label="${c} iş dikkat istiyor">${c > 99 ? '99+' : c}</span>` : ''}</a>`;
   const rail = `<nav class="y-rail" aria-label="Bölümler">${link('bugun', ICON.home, 'Bugün', active === 'bugun', todayCount())}${G.map(g => link(g[2].find(n => !isNew(n))[0], ICON[g[1]] || '', g[0], g === cur, hot(g[2]))).join('')}</nav>`;
-  const h = location.hash.replace(/^#\/?/, '').split('?')[0] || 'bugun', sw = Y_PAGES.includes(active) && h === active ? `<div class="seg y-sw" role="group" aria-label="Sayfa biçimi">${[['0', 'Görsel'], ['1', active === 'bugun' ? 'Kutular' : 'Tablo']].map(([v, l]) => `<button type="button" data-yt="${active}:${v}" class="${yTablo(active) === (v === '1') ? 'on' : ''}" aria-pressed="${yTablo(active) === (v === '1')}">${l}</button>`).join('')}</div>` : '';
+  const tb = yTablo(active) || yQuery(), h = location.hash.replace(/^#\/?/, '').split('?')[0] || 'bugun', sw = Y_PAGES.includes(active) && h === active ? `<div class="seg y-sw" role="group" aria-label="Sayfa biçimi">${[['0', 'Görsel'], ['1', active === 'bugun' ? 'Kutular' : 'Tablo']].map(([v, l]) => `<button type="button" data-yt="${active}:${v}" class="${tb === (v === '1') ? 'on' : ''}" aria-pressed="${tb === (v === '1')}">${l}</button>`).join('')}</div>` : '';
   const tabs = cur || sw ? `<div class="y-tabs noprint">${cur ? `<nav aria-label="${cur[0]} sayfaları">${cur[2].filter(n => !isNew(n)).map(n => `<a href="#/${n[0]}" class="${on(n) ? 'on' : ''}"${on(n) ? ' aria-current="page"' : ''}>${n[1]}${n[2] ? ` <span class="count${n[3] === 'hot' ? ' hot' : ''}">${n[2]}</span>` : ''}</a>`).join('')}</nav>` : '<span></span>'}${sw}${cur ? cur[2].filter(isNew).map(n => `<a class="btn sm" href="#/${n[0]}">+ ${n[1]}</a>`).join('') : ''}</div>` : '';
   return { rail, tabs };
 }
@@ -1703,18 +1708,19 @@ const yPanelBind = after => qa('[data-yo]').forEach(b => b.onclick = () => openH
 
 // Bugün: eski sayfayla aynı işler (todaySections); acil olanlar üstte tek listede, yanında sevk haftaları
 let yOpen = null;
+const yHot = x => x.alert ? (x.count ?? x.rows.filter(r => r.hot).length) : 0;
+const yDo = x => { const hot = yHot(x), n = x.count ?? x.rows.length, R = [...x.rows].sort((a, b) => !!b.hot - !!a.hot); return `<details class="y-do${hot ? ' hot' : ''}" data-ys="${x.id}"${yOpen === x.id ? ' open' : ''}><summary><i></i><span><b>${x.title}</b></span><span class="tcount${hot ? ' hot' : ''}">${n}</span></summary>
+      ${x.foot ? `<p class="sub">${x.foot}</p>` : ''}<ul class="tlist">${R.slice(0, 6).map(r => `<li><a href="${r.href}"><span class="tm">${r.main}${r.sub ? `<span class="sub">${r.sub}</span>` : ''}</span><span class="tmeta">${r.meta}</span></a>${r.act || ''}</li>`).join('')}</ul><a class="tmore" href="${x.link}">${n > 6 ? `Tümünü aç (${n})` : 'Sayfayı aç'}</a></details>`; };
 function yToday(){
-  const secs = todaySections(), T = today(), name = (S.profile.full_name || S.profile.email || '').split(' ')[0], hotOf = x => x.alert ? (x.count ?? x.rows.filter(r => r.hot).length) : 0;
+  const secs = todaySections(), T = today(), name = (S.profile.full_name || S.profile.email || '').split(' ')[0], hotOf = yHot;
   const L = secs.filter(x => x.rows.length && x.id).sort((a, b) => (hotOf(b) > 0) - (hotOf(a) > 0)), hotN = secs.reduce((n, x) => n + hotOf(x), 0) + (S.unread || 0);
   const prod = S.deals.filter(d => d.status === 'production'), wait = S.deals.filter(d => d.status === 'waiting'), late = prod.filter(d => hatDue(d) && hatDue(d) < T), sent = S.deals.filter(d => d.status === 'shipped' && d.ship_date && d.ship_date >= addDays(T, -30));
   const due = canPay() ? (S.payments || []).filter(p => !p.received_at && p.due_date && (S.deals.find(d => d.id === p.deal_id) || { is_internal:true }).is_internal !== true) : [], od = due.filter(p => p.due_date < T).length;
   const w0 = addDays(T, -((new Date(T + 'T00:00:00').getDay() + 6) % 7)), all = [...prod, ...wait].filter(hatDue).sort(hatSort), lateAll = all.filter(d => hatDue(d) < T), W = [...Array(8)].map((_, i) => { const a = addDays(w0, i * 7), b = addDays(a, 7); return [a, all.filter(d => hatDue(d) >= T && hatDue(d) >= a && hatDue(d) < b)]; });
-  const sec = x => { const hot = hotOf(x), n = x.count ?? x.rows.length, R = [...x.rows].sort((a, b) => !!b.hot - !!a.hot); return `<details class="y-do${hot ? ' hot' : ''}" data-ys="${x.id}"${yOpen === x.id ? ' open' : ''}><summary><i></i><span><b>${x.title}</b></span><span class="tcount${hot ? ' hot' : ''}">${n}</span></summary>
-      ${x.foot ? `<p class="sub">${x.foot}</p>` : ''}<ul class="tlist">${R.slice(0, 6).map(r => `<li><a href="${r.href}"><span class="tm">${r.main}${r.sub ? `<span class="sub">${r.sub}</span>` : ''}</span><span class="tmeta">${r.meta}</span></a>${r.act || ''}</li>`).join('')}</ul><a class="tmore" href="${x.link}">${n > 6 ? `Tümünü aç (${n})` : 'Sayfayı aç'}</a></details>`; };
   const hot = L.filter(hotOf), rest = L.filter(x => !hotOf(x)); if (yOpen === null) yOpen = (hot[0] || {}).id || '';
   shell('bugun', yHead('Bugün', `${esc(name)} · ${new Date().toLocaleDateString('tr-TR', { weekday:'long', day:'numeric', month:'long' })} · ${hotN ? `<b class="late-txt">${hotN} iş dikkat istiyor</b>` : 'Acil bekleyen iş yok'}`, bellBtn()) + countBanner()
     + yFlow([[S.deals.filter(d => d.status === 'pipeline').length, 'Açık fırsat', '', '#/kayitlar/pipeline'], [wait.length, 'Üretim sırasında', '', '#/kayitlar/waiting'], [prod.length, 'Üretimde', late.length ? `<span class="late-txt">${late.length} geciken</span>` : 'Geciken yok', '#/uretim-pano'], [sent.length, 'Son 30 günde giden', '', '#/kayitlar/shipped'], ...(canPay() ? [[due.length, 'Beklenen ödeme', od ? `<span class="late-txt">${od} vadesi geçti</span>` : '', '#/tahsilat']] : [])])
-    + `<div class="y-two"><section><h2>Önce bunlar</h2><div class="y-box">${hot.map(sec).join('') || '<p class="tok">✓ Acil bekleyen iş yok.</p>'}</div>${rest.length ? `<h2 class="mt">Diğer işler</h2><div class="y-box">${rest.map(sec).join('')}</div>` : ''}</section>
+    + `<div class="y-two"><section><h2>Önce bunlar</h2><div class="y-box">${hot.map(yDo).join('') || '<p class="tok">✓ Acil bekleyen iş yok.</p>'}</div>${rest.length ? `<h2 class="mt">Diğer işler</h2><div class="y-box">${rest.map(yDo).join('')}</div>` : ''}</section>
       <section><h2>Önümüzdeki 8 haftanın sevkleri</h2><div class="y-box y-wk"><div class="l0">${lateAll.map(yWaitB).join('')}<span>Geciken</span></div>${W.map(([a, D], i) => `<div>${D.map(yWaitB).join('')}<span>${i ? new Date(a + 'T00:00:00').toLocaleDateString('tr-TR', { day:'numeric', month:'short' }) : 'Bu hafta'}</span></div>`).join('')}</div>
       <div class="hleg"><span><b class="y-sq x"></b>Tarihi geçti</span><span><b class="y-sq"></b>Üretimde</span><span><b class="y-sq w"></b>Üretim sırasında</span><span>Her kutu bir sipariş, basınca açılır</span></div></section></div>`);
   bindBell(); bindDelay(); yPanelBind(viewToday);
@@ -1811,6 +1817,96 @@ async function yStock(g){
     q('#ysn').textContent = L.length > M.length ? `${L.length} parçadan ilk ${M.length} tanesi` : `${L.length} parça`;
     q('#ysl').innerHTML = M.map(i => { const m = +i.min_qty || 0, n = i.qty == null ? null : +i.qty, x = lowStock(i); return `<div class="y-sr"><a class="hname" href="#/stok/${i.id}"><b>${esc(i.name)}</b><span class="sub">${esc([i.code, i.location && 'Raf ' + i.location].filter(Boolean).join(' · '))}</span></a>${n == null ? '<span class="sub">Miktar girilmemiş</span>' : yBar(m ? Math.min(Math.max(n, 0) / m / 3, 1) * 78 : n > 0 ? 78 : 0, `${fmtQ(n)} ${esc(i.unit || '')}`, x, m ? 26 : null)}<span class="y-act">${x ? `<span class="late-txt">${m > n ? `${fmtQ(m - n)} eksik` : 'Bitti'}</span><a href="#/alim-yeni/i${i.id}">Alım talebi aç</a>` : `<span class="sub">${m ? 'Alt sınır ' + fmtQ(m) : 'Alt sınır yok'}</span>`}</span></div>`; }).join('') || `<p class="tok">${w.length ? 'Eşleşen parça yok.' : '✓ Kritik parça yok.'}</p>`; };
   draw(); q('#ysq').oninput = e => { st.q = e.target.value; draw(); }; qa('[data-yf]').forEach(b => b.onclick = () => { st.f = b.dataset.yf; qa('[data-yf]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); draw(); });
+}
+
+// ---- yeni görünüm, ikinci grup: Talepler, Tedarikçiler, Tahsilat, Tüm kayıtlar, Yoklama, Kalite panosu
+const Y_PUR = [['talep', 'Talep'], ['onaylandi', 'Onaylandı'], ['proforma', 'Proforma alındı'], ['eft_bekliyor', 'EFT bekliyor'], ['siparis_verildi', 'Yolda']];
+const yPurS = { st:'', f:'', q:'' };
+async function yPur(){
+  const h = location.hash, [r, l] = await Promise.all([fetchAll(() => sb.from('purchases').select('*').in('status', PUR_OPEN).order('requested_at', { ascending:false, nullsFirst:false }).order('id', { ascending:false })), fetchAll(() => sb.rpc('purchase_deal_info')), loadStock()]); if (location.hash !== h) return;
+  const T = today(), me = S.profile.id, s = yPurS, all = r.data || [], P = all.filter(p => p.kind !== 'kontrol'), PD = {}, late = p => p.status === 'siparis_verildi' && p.expected_at && p.expected_at < T, at = p => Y_PUR.findIndex(x => x[0] === p.status); (l.data || []).forEach(x => (PD[x.purchase_id] ||= []).push(x));
+  const nk = all.length - P.length;
+  shell('alimlar', yHead('Talepler', 'Talep soldan sağa ilerler. Bir adıma basınca yalnız o adım kalır.') + (r.error ? `<div class="empty">${esc(dbErr(r.error))}</div>` : `<div class="y-steps" id="yps"></div>
+    <div class="toolbar noprint"><input type="search" id="ypq" value="${esc(s.q)}" placeholder="Ürün, tedarikçi, sipariş ya da kişi" aria-label="Talep ara"><div class="seg">${[['', 'Hepsi'], ['acil', 'Acil'], ['me', 'Taleplerim'], ['late', 'Termini geçen']].map(([k, t]) => `<button type="button" data-yf="${k}" class="${s.f === k ? 'on' : ''}" aria-pressed="${s.f === k}">${t}</button>`).join('')}</div><span class="sub" id="ypn"></span></div>
+    <div class="y-box" id="ypl"></div><div class="hleg">${nk ? `<span>Kontrol listesinde ${nk} konu var, Tablo görünümünde</span>` : ''}<span>Teslim alınan, reddedilen ve eski talepler Tablo görünümünde</span></div>`)); if (r.error) return;
+  const draw = () => {
+    const w = gsFold(s.q).split(/\s+/).filter(Boolean), A = P.filter(p => (!s.f || (s.f === 'acil' ? p.urgency === 'acil' : s.f === 'late' ? late(p) : p.created_by === me || p.requester === me)) && (x => w.every(y => x.includes(y)))(gsFold([p.item_name, supName(p.supplier_id), p.supplier_text, p.requester_name, p.project, ...(PD[p.id] || []).map(d => d.ref_no + ' ' + (d.customer || ''))].join(' '))));
+    const L = A.filter(p => !s.st || p.status === s.st).sort((a, b) => late(b) - late(a) || (b.urgency === 'acil') - (a.urgency === 'acil') || (a.status === 'siparis_verildi' && b.status === 'siparis_verildi' ? (a.expected_at || '9999').localeCompare(b.expected_at || '9999') : at(a) - at(b)) || (a.requested_at || '').localeCompare(b.requested_at || ''));
+    q('#yps').innerHTML = Y_PUR.map(([k, t]) => { const X = A.filter(p => p.status === k), n = X.filter(late).length; return `<button type="button" data-ys1="${k}" aria-pressed="${s.st === k}"><b>${X.length}</b><span>${t}</span><span class="sub">${n ? `<span class="late-txt">${n} termini geçti</span>` : '&nbsp;'}</span></button>`; }).join('');
+    q('#ypn').textContent = `${L.length} talep`;
+    q('#ypl').innerHTML = L.map(p => { const i = at(p), x = late(p), age = p.requested_at ? days(p.requested_at, T) : null; return `<div class="y-pr" data-pid="${p.id}"><a class="hname" href="#/alimlar/${p.id}"><b>${p.urgency === 'acil' ? '<span class="late-txt">Acil</span> ' : ''}${esc(p.item_name)}</b><span class="sub">${esc([p.qty == null ? '' : fmtQ(p.qty) + ' adet', supName(p.supplier_id) || p.supplier_text || 'Tedarikçi yok', p.requester_name].filter(Boolean).join(' · '))}</span></a>
+      <span class="y-chips">${(PD[p.id] || []).map(d => S.deals.some(z => z.id === d.deal_id) ? `<a class="mono" href="#/kayit/${d.deal_id}" title="${esc(d.customer || '')}">${esc(d.ref_no)}</a>` : `<span class="mono">${esc(d.ref_no)}</span>`).join('') || '<span class="sub">Siparişe bağlı değil</span>'}</span>
+      <span><span class="y-mini" role="img" aria-label="${Y_PUR[i][1]}, 5 adımdan ${i + 1}.">${Y_PUR.map((_, j) => `<i class="${j < i ? 'f' : j === i ? x ? 'x' : 'c' : ''}"></i>`).join('')}</span><span class="sub">${x ? `<span class="late-txt">${days(p.expected_at, T)} gün gecikti</span>` : p.status === 'siparis_verildi' && p.expected_at ? 'Termin ' + fmtD(p.expected_at) : age == null ? '' : age ? age + ' gündür açık' : 'Bugün açıldı'}</span></span>
+      <span class="num">${fmtMoney(p.total, p.currency)}</span>
+      <span>${canPurchase() ? `<select class="pstq pu-${p.status}" aria-label="Durum: ${esc(p.item_name)}">${PUR_OPEN.map(k => `<option value="${k}" ${k === p.status ? 'selected' : ''}>${PUR_ST[k]}</option>`).join('')}</select><div class="pstqc" hidden></div>${p.status === 'siparis_verildi' ? `<a class="y-sm" href="#/alimlar/${p.id}">Teslim al…</a>` : ''}` : purPill(p.status)}</span></div>`; }).join('') || '<p class="tok">Bu seçime uyan talep yok.</p>';
+    purStatusBind(qa('#ypl .pstq'), id => P.find(x => x.id === id), draw);
+    qa('[data-ys1]').forEach(b => b.onclick = () => { s.st = s.st === b.dataset.ys1 ? '' : b.dataset.ys1; draw(); q(`[data-ys1="${b.dataset.ys1}"]`).focus(); });
+  };
+  draw(); q('#ypq').oninput = e => { s.q = e.target.value; draw(); };
+  qa('[data-yf]').forEach(b => b.onclick = () => { s.f = b.dataset.yf; qa('[data-yf]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); draw(); });
+}
+// Tedarikçiler: son 12 ayda kimden kaç kalem alındı, onay durumu ne
+const yTd = { f:'buy', q:'' };
+async function yTed(){
+  const h = location.hash, T = today(), since = addDays(T, -365), [sr, pr, K] = await Promise.all([fetchAll(() => sb.from('suppliers').select('*').order('id')), fetchAll(() => sb.from('purchases').select('id,supplier_id,status,expected_at').eq('kind', 'alim').neq('status', 'reddedildi').gte('requested_at', since).order('id')), supKarne().catch(() => ({}))]); if (location.hash !== h) return;
+  const A = sr.data || [], P = pr.data || [], n = {}, op = {}, lt = {}; P.forEach(p => { if (!p.supplier_id) return; n[p.supplier_id] = (n[p.supplier_id] || 0) + 1; if (PUR_OPEN.includes(p.status)) op[p.supplier_id] = (op[p.supplier_id] || 0) + 1; if (p.status === 'siparis_verildi' && p.expected_at && p.expected_at < T) lt[p.supplier_id] = (lt[p.supplier_id] || 0) + 1; });
+  const buy = A.filter(s => n[s.id]), un = buy.filter(s => !s.approval), mx = Math.max(1, ...Object.values(n)), ed = canPurchase(), free = P.filter(p => !p.supplier_id).length, s = yTd;
+  shell('tedarikciler', yHead('Tedarikçiler', 'Son 12 ayda en çok alım yapılan firma üstte. Çubuk, alım kalemi sayısıdır.', ed ? '<a class="btn primary" href="#/tedarikciler/yeni">Yeni tedarikçi</a>' : '') + (sr.error ? `<div class="empty">${esc(dbErr(sr.error))}</div>` : yStats([[buy.length, '12 ayda alım yapılan firma'], [un.length, 'Bunlardan değerlendirilmemiş'], [free, 'Firması seçilmemiş alım'], [A.length, 'Kayıtlı firma']])
+    + `<div class="toolbar noprint"><input type="search" id="ytq" value="${esc(s.q)}" placeholder="Firma, kişi ya da aldığımız parça" aria-label="Tedarikçi ara"><div class="seg">${[['buy', 'Alım yapılan'], ['un', 'Değerlendirilmemiş'], ['ok', 'Onaylı, şartlı'], ['all', 'Hepsi']].map(([k, t]) => `<button type="button" data-yf="${k}" class="${s.f === k ? 'on' : ''}" aria-pressed="${s.f === k}">${t}</button>`).join('')}</div><span class="sub" id="ytn"></span></div><div class="y-box" id="ytl"></div><div class="hleg"><span>Grup, onay, tür ve belge süzgeçleri Tablo görünümünde</span></div>`)); if (sr.error) return;
+  const draw = () => { const w = gsFold(s.q).split(/\s+/).filter(Boolean), base = w.length ? A : s.f === 'buy' ? buy : s.f === 'un' ? un : s.f === 'ok' ? A.filter(x => ['onayli', 'sartli'].includes(x.approval)) : A, L = base.filter(x => { const t = gsFold([x.name, x.contacts, x.parts, x.products].join(' ')); return w.every(y => t.includes(y)); }).sort((a, b) => (n[b.id] || 0) - (n[a.id] || 0) || a.name.localeCompare(b.name, 'tr')), M = L.slice(0, 60);
+    q('#ytn').textContent = L.length > M.length ? `${L.length} firmadan ilk ${M.length} tanesi` : `${L.length} firma`;
+    q('#ytl').innerHTML = M.map(x => `<a class="y-sr" href="#/tedarikciler/${x.id}"><span class="hname"><b>${esc(x.name)}</b><span class="sub">${esc(x.parts || SUP_GRP[x.grp] || 'Parça bilgisi yok')}</span></span>${n[x.id] ? yBar(n[x.id] / mx * 80, `${n[x.id]} kalem`, x.blacklisted) : '<span class="sub">12 ayda alım yok</span>'}<span>${x.blacklisted ? '<span class="late-txt">Kara listede</span>' : x.approval ? `<span class="${x.approval === 'onayli' ? 'green-txt' : x.approval === 'onaysiz' ? 'late-txt' : 'amber-txt'}">${SUP_APP[x.approval] || esc(x.approval)}</span>` : '<span class="sub y-in">Değerlendirilmedi</span>'}<span class="sub">${[op[x.id] ? op[x.id] + ' açık alım' : '', lt[x.id] ? `<span class="late-txt">${lt[x.id]} termini geçti</span>` : '', esc(karneTxt(K[x.id]))].filter(Boolean).join(' · ')}</span></span></a>`).join('') || '<p class="tok">Eşleşen firma yok.</p>'; };
+  draw(); q('#ytq').oninput = e => { s.q = e.target.value; draw(); };
+  qa('[data-yf]').forEach(b => b.onclick = () => { s.f = b.dataset.yf; qa('[data-yf]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); draw(); });
+}
+// Tahsilat: hangi hafta ne kadar; "Geldi" eski sayfayla aynı işlevi kullanır (payMark)
+async function yCollect(){
+  const h = location.hash, { data, error } = await sb.rpc('deal_payment_report'); if (location.hash !== h) return;
+  if (error) return shell('tahsilat', yHead('Tahsilat', '') + `<div class="empty">${esc(dbErr(error))}</div>`);
+  const T = today(), all = (data || []).filter(r => ['production', 'shipped'].includes(r.status) && !r.is_internal), O = all.filter(r => !r.received_at).sort((a, b) => (a.due_date || '').localeCompare(b.due_date || '')), late = O.filter(r => r.due_date < T), money = A => sumByCur(A.filter(r => r.amount != null).map(r => ({ currency:r.currency, amount:r.amount }))), canMark = can('sales', 'orders', 'muhasebe', 'admin');
+  const cur = Object.entries(O.reduce((o, r) => (o[r.currency] = (o[r.currency] || 0) + 1, o), {})).sort((a, b) => b[1] - a[1])[0]?.[0] || 'USD', sum = A => A.reduce((n, r) => n + (r.currency === cur ? +r.amount || 0 : 0), 0), w0 = addDays(T, -((new Date(T + 'T00:00:00').getDay() + 6) % 7));
+  const C = [['Gecikmiş', late], ...[...Array(8)].map((_, i) => { const a = addDays(w0, i * 7), b = addDays(a, 7); return [i ? fmtDM(a) : 'Bu hafta', O.filter(r => r.due_date >= T && r.due_date >= a && r.due_date < b)]; }), ['Sonrası', O.filter(r => r.due_date >= addDays(w0, 56))]], mx = Math.max(1, ...C.map(x => sum(x[1]))), mo = T.slice(0, 7), short = n => n >= 1e3 ? Math.round(n / 1e3).toLocaleString('tr-TR') + ' bin' : Math.round(n).toLocaleString('tr-TR');
+  shell('tahsilat', yHead('Tahsilat', 'Hangi hafta ne kadar para bekleniyor. Dahili siparişler hariç.') + yStats([[money(late), `Gecikmiş, ${late.length} ödeme`, late.length], [money(O.filter(r => r.due_date >= T && r.due_date <= addDays(T, 28))), 'Önümüzdeki 4 hafta'], [money(O), 'Toplam beklenen'], [money(all.filter(r => (r.received_at || '').slice(0, 7) === mo)), 'Bu ay gelen']])
+    + `<div class="y-box y-cols" role="img" aria-label="${C.map(([l, A]) => `${l}: ${money(A)}`).join('; ')}">${C.map(([l, A], i) => `<div class="${i ? '' : 'x'}" title="${l}\n${A.length} ödeme · ${money(A)}"><span>${sum(A) ? short(sum(A)) : ''}</span><i style="height:${sum(A) / mx * 120}px"></i><em>${l}</em></div>`).join('')}</div><p class="sub">Grafikteki tutarlar ${esc(cur)}${O.some(r => r.currency !== cur) ? '; diğer para birimleri yalnız listede' : ''}.</p>${colWarn(all)}
+    <h2 class="mt">Bekleyen ödemeler</h2><div class="y-box">${O.map(r => { const n = days(T, r.due_date); return `<div class="y-tr"><span class="hname"><b>${esc(r.customer || '')}</b><span class="sub">${S.deals.some(d => d.id === r.deal_id) ? `<a href="#/kayit/${r.deal_id}" class="mono">${esc(r.ref_no || '')}</a>` : `<span class="mono">${esc(r.ref_no || '')}</span>`}${r.note ? ' · ' + esc(r.note) : ''}</span></span><span>${n < 0 ? `<span class="late-txt">${-n} gün gecikti</span>` : n === 0 ? '<span class="amber-txt">Bugün</span>' : `${n} gün sonra`}<span class="sub">Vade ${fmtD(r.due_date)}</span></span><b class="num">${r.amount == null ? 'Tutar yok' : fmtMoney(r.amount, r.currency)}</b>${canMark ? `<span class="y-act"><input type="date" class="coldt" data-id="${r.id}" value="${T}" max="${T}" min="${MIN_DATE}" aria-label="Paranın geldiği gün"><button type="button" class="btn sm colok" data-id="${r.id}">Geldi</button></span>` : ''}</div>`; }).join('') || '<p class="tok">✓ Bekleyen ödeme yok.</p>'}</div><div class="hleg"><span>Gelen ödemeler, geri alma ve CSV Tablo görünümünde</span></div>`);
+  qa('.colok').forEach(b => b.onclick = () => { const dt = q(`.coldt[data-id="${b.dataset.id}"]`).value; if (!dt) return toast('Paranın geldiği günü seç', true); if (dt > T) return toast('Gelecek tarih olamaz', true); busy(b, async () => { if (await payMark(+b.dataset.id, dt)) yCollect(); }); });
+}
+// Tüm kayıtlar: fırsattan ödemeye tek çizgi
+const yAl = { f:'', q:'', y:'', n:40 };
+function yAll(){
+  const s = yAl, pay = canPay(), N = ['Fırsat', 'Bekleyen', 'Üretim', 'Gönderim', ...(pay ? ['Ödeme'] : [])], PB = {}; (S.payments || []).forEach(p => (PB[p.deal_id] ||= []).push(p));
+  // ödeme planı olmayan gönderilmiş siparişte ödeme durumu bilinmez: 3.5 = gönderim bitti, ödeme durağı boş
+  const life = d => d.status === 'shipped' ? !pay ? 4 : !PB[d.id] ? 3.5 : PB[d.id].every(p => p.received_at) ? 5 : 4 : ({ pipeline:0, waiting:1, production:2 })[d.status] ?? -1, dt = d => d.order_date || d.lead_date || '', yrs = [...new Set(S.deals.map(d => dt(d).slice(0, 4)).filter(Boolean))].sort().reverse();
+  shell('kayitlar/all', yHead('Tüm kayıtlar', 'Her kayıt fırsattan ' + (pay ? 'ödemeye' : 'gönderime') + ' kadar aynı çizgide.') + `<div class="toolbar noprint"><input type="search" id="yaq" value="${esc(s.q)}" placeholder="Numara, müşteri ya da ürün" aria-label="Kayıt ara"><select id="yay" aria-label="Yıl"><option value="">Tüm yıllar</option>${yrs.map(y => `<option ${s.y === y ? 'selected' : ''}>${y}</option>`).join('')}</select><div class="seg">${[['', 'Hepsi'], ...['pipeline', 'waiting', 'production', 'shipped', 'lost', 'archived'].map(k => [k, STATUSES[k]])].map(([k, t]) => `<button type="button" data-yf="${k}" class="${s.f === k ? 'on' : ''}" aria-pressed="${s.f === k}">${t}</button>`).join('')}</div><span class="sub" id="yan"></span></div><div id="hat"></div><p id="yam"></p><div class="hleg"><span><b class="hs-bitti">✓</b>Tamamlandı</span><span><b class="hs-devam"></b>Şu an burada</span>${pay ? '<span>Ödeme planı girilmemiş siparişte ödeme durağı boş kalır</span>' : ''}<span>CSV ve ayrıntılı süzgeçler Tablo görünümünde</span></div>`);
+  const draw = () => { const w = gsFold(s.q).split(/\s+/).filter(Boolean), L = S.deals.filter(d => (!s.f || d.status === s.f) && (!s.y || dt(d).startsWith(s.y))).filter(d => { const t = gsFold([d.order_no, d.opp_no, custName(d), hatItems(d), d.description].join(' ')); return w.every(x => t.includes(x)); }).sort((a, b) => dt(b).localeCompare(dt(a)) || b.id - a.id), M = L.slice(0, s.n);
+    q('#yan').textContent = `${L.length} kayıt · ${fmtUSD(L.reduce((n, d) => n + (+d.amount_usd || 0), 0))}`;
+    q('#hat').innerHTML = `<div class="hat"><div class="hrow hd"><span>Kayıt</span><span class="hhead" style="--n:${N.length}">${N.map(x => `<span>${x}</span>`).join('')}</span><span>Tutar</span><span>Tarih</span></div>${M.map(d => { const l = life(d); return `<a class="hrow" href="#/kayit/${d.id}"><span class="hname"><b>${esc(custName(d))}</b><span class="sub"><span class="mono">${esc(refNo(d))}</span> · ${esc(hatItems(d))}</span></span>${l < 0 ? `<span class="sub">${STATUSES[d.status]}</span>` : yLineOf(N, l)}<span class="hship"><b>${fmtUSD(d.amount_usd)}</b></span><span class="hmat"><span class="sub">${d.order_date ? 'Sipariş' : 'Fırsat'} ${fmtD(dt(d))}</span></span></a>`; }).join('') || '<p class="tok">Eşleşen kayıt yok.</p>'}</div>`;
+    q('#yam').innerHTML = L.length > M.length ? `<button type="button" class="btn">${Math.min(40, L.length - M.length)} kayıt daha göster</button>` : ''; const b = q('#yam button'); if (b) b.onclick = () => { s.n += 40; draw(); }; };
+  s.n = 40; draw(); q('#yaq').oninput = e => { s.q = e.target.value; s.n = 40; draw(); }; q('#yay').onchange = e => { s.y = e.target.value; s.n = 40; draw(); };
+  qa('[data-yf]').forEach(b => b.onclick = () => { s.f = b.dataset.yf; s.n = 40; qa('[data-yf]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); draw(); });
+}
+// Yoklama: bugün kim nerede + son dört hafta; kayıt eski sayfayla aynı işlevi kullanır (attWrite)
+async function yAtt(){
+  const h = location.hash, T = today(), D = []; for (let i = 0; D.length < 20; i++) { const d = addDays(T, -i); if ((new Date(d + 'T00:00:00').getDay() + 6) % 7 < 5) D.unshift(d); }
+  const [pr, dr] = await Promise.all([sb.from('att_people').select('*').order('sort').order('name'), fetchAll(() => sb.from('att_days').select('person_id,day,code,admin_lock').gte('day', D[0]).lte('day', T).order('day').order('person_id'))]); if (location.hash !== h) return;
+  if (pr.error) return shell('calisma-plani', yHead('Yoklama', '') + `<div class="empty">${esc(dbErr(pr.error))}</div>`);
+  const all = pr.data || [], P = all.filter(p => p.active), M = {}; (dr.data || []).forEach(x => M[x.person_id + '|' + x.day] = x); const td = D[D.length - 1], isT = td === T, me = attMine(all), code = (p, d) => (M[p + '|' + d] || {}).code || '', cls = { x:'a1', G:'a2', U:'a3', '/':'a4', 'İ':'a5', R:'a5', '-':'a6', T:'a0' }, c = k => P.filter(p => k.includes(code(p.id, td)) && code(p.id, td)).length, mine = me != null && isT, lock = mine && (M[me + '|' + td] || {}).admin_lock;
+  shell('calisma-plani', yHead('Yoklama', `${isT ? 'Bugün' : 'Son iş günü'} kim nerede ve son dört haftanın düzeni.`, bellBtn()) + yStats([[c(['x', 'G', '/']), 'İşte'], [c(['U']), 'Uzaktan'], [c(['İ', 'R']), 'İzinli ya da raporlu'], [P.filter(p => !code(p.id, td)).length, 'Henüz doldurmadı']])
+    + (me == null && !can('admin') ? `<div class="banner">E-posta adresin (${esc(S.profile.email || '')}) yoklama listesinde yok; yöneticiden eklemesini iste.</div>` : '')
+    + (mine ? `<div class="toolbar"><b>Bugünkü durumun</b>${lock ? '<span class="sub">Yönetici işaretledi, değiştirilemez.</span>' : `<div class="seg">${['x', 'U', '/', 'İ', 'R'].map(k => `<button type="button" data-ya="${k}" class="${code(me, td) === k ? 'on' : ''}" aria-pressed="${code(me, td) === k}">${ATT[k][2]}</button>`).join('')}</div><span class="sub">Geç geldiysen ve başka günler için Tablo görünümünü aç</span>`}</div>` : '')
+    + `<div class="y-box y-att"><div class="y-ar hd"><span>Kişi</span><span class="y-ad">${D.map((d, i) => `<span>${i % 5 ? '' : fmtDM(d)}</span>`).join('')}</span><span>${isT ? 'Bugün' : fmtDM(td)}</span></div>${P.map(p => { const k = code(p.id, td); return `<div class="y-ar"><b>${esc(p.name)}${p.id === me ? ' <span class="sub">(sen)</span>' : ''}</b><span class="y-ad">${D.map(d => { const x = code(p.id, d); return `<i class="${x ? cls[x] : ''}" title="${esc(p.name)}\n${fmtD(d)}: ${x ? ATT[x][0] : 'Doldurulmadı'}"></i>`; }).join('')}</span><span>${k ? ATT[k][0] : '<span class="amber-txt">Doldurmadı</span>'}</span></div>`; }).join('')}</div>
+    <div class="hleg">${[['a1', 'Geldi'], ['a2', 'Geç geldi'], ['a3', 'Uzaktan'], ['a4', 'Yarım gün'], ['a5', 'İzinli, raporlu'], ['a6', 'Gelmedi'], ['a0', 'Tatil']].map(([k, t]) => `<span><b class="y-sq ${k}"></b>${t}</span>`).join('')}</div>`);
+  bindBell();
+  qa('[data-ya]').forEach(b => b.onclick = () => busy(b, async () => { if (code(me, td) === b.dataset.ya) return; const r = await attWrite(me, td, b.dataset.ya); if (r.error) return toast(dbErr(r.error), true); await loadAttToday(); toast('Kaydedildi'); yAtt(); }));
+}
+// Kalite panosu: önce işler, yanında süreçler ve belgeleri
+function yKys(K){
+  const Q = todaySections().filter(x => /^q/.test(x.id || '') && x.rows.length), act = K.P.filter(p => p.status === 'aktif'), k3 = ['doc', 'form', 'register'], n = (m, k) => m.items.filter(i => k === 'register' ? ['register', 'report'].includes(i.kind) : i.kind === k).length;
+  return yHead('Kalite panosu', 'Kalitede ilgilenilecek işler ve süreçlerin belgeleri.', `<div class="noprint" style="display:flex;gap:8px;flex-wrap:wrap">${K.BY['ACR-LS-KY-90'] ? '<a class="btn" href="#/kalite/i/ACR-LS-KY-90">Takip listesini aç</a>' : ''}<a class="btn" href="#/kalite/proje/yeni">Yeni proje başlat</a><a class="btn" href="#/kalite/yukle">İçeriği güncelle</a></div>`)
+    + `<div class="y-two"><section><h2>Önce bunlar</h2><div class="y-box">${Q.map(yDo).join('') || '<p class="tok">✓ Bekleyen kalite işi yok.</p>'}</div><h2 class="mt">Bana atanmış formlar ve görevler</h2><div id="kmine"><p class="small">Yükleniyor…</p></div></section>
+    <section><h2>Süreçler ve belgeleri</h2><div class="y-box">${K.M.map(m => `<a class="y-mod" href="#/kalite/m/${esc(m.id)}"><span class="hname"><b>${m._no} · ${esc(m.title)}</b><span class="sub">${esc(m.owner)}</span></span><span class="y-dc" role="img" aria-label="${n(m, 'doc')} prosedür, ${n(m, 'form')} form, ${n(m, 'register')} kayıt">${k3.map(k => n(m, k) ? `<i class="${k}">${'<u></u>'.repeat(n(m, k))}</i>` : '').join('')}</span></a>`).join('')}</div><div class="hleg"><span class="y-dc"><i class="doc"><u></u></i>Prosedür, plan</span><span class="y-dc"><i class="form"><u></u></i>Form</span><span class="y-dc"><i class="register"><u></u></i>Kayıt, rapor</span><span>Her kare bir belge</span></div>
+    <h2 class="mt">Aktif projeler</h2><div class="y-box">${act.map(p => `<a class="y-mod" href="#/kalite/proje/${p.id}"><span class="hname"><b>${esc(p.name)}</b><span class="sub">${esc(p.short || [KYS_PKIND[p.kind], p.customer].filter(Boolean).join(' · '))}</span></span><span class="mono">${esc(p.code)}</span></a>`).join('') || '<p class="tok">Aktif proje yok.</p>'}</div></section></div>
+    <p class="small noprint" style="margin-top:18px">${esc(K.META.docNo || '')} · Rev ${esc(K.META.rev || '')} · ${esc(K.META.date || '')}${K.at ? ` · içerik yüklendi ${fmtDT(K.at)}${K.by ? ', ' + esc(K.by) : ''}` : ''}</p>`;
 }
 
 // Üretim panosu: üretimdeki siparişler, şu an bulundukları aşamaya göre sütunlarda
@@ -2259,7 +2355,22 @@ function payPanel(d){
 }
 
 const colState = { tab:'bekleyen', q:'' };
+// paranın geldiğini işaretle / geri al (dt null)
+async function payMark(id, dt){
+  const { error } = await sb.rpc('deal_payment_mark', { p_id:id, p_date:dt }); if (error) { toast(dbErr(error), true); return false; }
+  const sp = (S.payments || []).find(x => x.id === id); if (sp) sp.received_at = dt;
+  toast(dt ? 'Tahsil edildi olarak işaretlendi' : 'Geri alındı'); return true;
+}
+// ödeme planı olmayan ya da tutarı tutmayan siparişler
+function colWarn(all){
+  const noPlan = (S.deals || []).filter(d => d.status === 'production' && !d.is_internal && !(S.payments || []).some(p => p.deal_id === d.id));
+  const byDeal = {}; all.forEach(r => (byDeal[r.deal_id] = byDeal[r.deal_id] || []).push(r));
+  const offPlan = Object.values(byDeal).map(rs => ({ r:rs[0], c:payCheck(rs.map(r => ({ pct:r.pct, amount: hasV(r.pct) ? null : r.amount })), rs[0].deal_total, rs[0].currency) })).filter(x => x.c); // sipariş tutarı sonradan değişmiş olabilir
+  return `${noPlan.length ? `<details class="banner"><summary><b>${noPlan.length} üretimdeki siparişin ödeme planı yok</b></summary><ul style="margin:6px 0 0;padding-left:18px">${noPlan.map(d => `<li><a href="#/duzenle/${d.id}" class="mono">${esc(refNo(d))}</a> ${esc(custName(d))}</li>`).join('')}</ul></details>` : ''}
+  ${offPlan.length ? `<details class="banner"><summary><b>${offPlan.length} siparişin ödeme planı sipariş tutarını tutmuyor</b></summary><ul style="margin:6px 0 0;padding-left:18px">${offPlan.map(x => `<li>${S.deals.some(d => d.id === x.r.deal_id) ? `<a href="#/duzenle/${x.r.deal_id}" class="mono">${esc(x.r.ref_no || '')}</a>` : `<span class="mono">${esc(x.r.ref_no || '')}</span>`} ${esc(x.r.customer || '')}: ${esc(x.c.msg)}</li>`).join('')}</ul></details>` : ''}`;
+}
 async function viewCollections(){
+  if (yOn('tahsilat')) return yCollect();
   shell('tahsilat', '<h1>Tahsilat takibi</h1><p class="sub">Yükleniyor…</p>');
   const { data, error } = await sb.rpc('deal_payment_report');
   if (error) return shell('tahsilat', `<h1>Tahsilat takibi</h1><div class="banner">${esc(dbErr(error))}</div>`);
@@ -2268,9 +2379,6 @@ async function viewCollections(){
   const money = a => sumByCur(a.filter(r => r.amount != null).map(r => ({ currency:r.currency, amount:r.amount })));
   const open = all.filter(r => !r.received_at), late = open.filter(r => r.due_date < T);
   const in3 = addDays(T, 92);
-  const noPlan = (S.deals || []).filter(d => d.status === 'production' && !d.is_internal && !(S.payments || []).some(p => p.deal_id === d.id));
-  const byDeal = {}; all.forEach(r => (byDeal[r.deal_id] = byDeal[r.deal_id] || []).push(r));
-  const offPlan = Object.values(byDeal).map(rs => ({ r:rs[0], c:payCheck(rs.map(r => ({ pct:r.pct, amount: hasV(r.pct) ? null : r.amount })), rs[0].deal_total, rs[0].currency) })).filter(x => x.c); // sipariş tutarı sonradan değişmiş olabilir
   const draw = () => {
     const ql = st.q.toLocaleLowerCase('tr');
     const rows = all.filter(r => (st.tab === 'bekleyen' ? !r.received_at : st.tab === 'gecikmis' ? !r.received_at && r.due_date < T : st.tab === 'gelen' ? !!r.received_at : true)
@@ -2287,10 +2395,7 @@ async function viewCollections(){
           ${canMark ? `<td style="white-space:nowrap">${r.received_at ? `<button type="button" class="linkbtn colundo" data-id="${r.id}">geri al</button>`
             : `<input type="date" class="coldt" data-id="${r.id}" value="${T}" max="${T}" min="${MIN_DATE}" aria-label="Paranın geldiği gün" style="min-height:28px;padding:2px 6px;font-size:12px;width:140px"> <button type="button" class="btn sm colok" data-id="${r.id}">Geldi</button>`}</td>` : ''}</tr>`).join('')}`).join('')}
       <tr class="tfoot"><td colspan="4">${rows.length} ödeme</td><td class="num"><b>${money(rows)}</b></td><td colspan="${canMark ? 2 : 1}"></td></tr></tbody></table>` : '<div class="empty">Bu görünümde ödeme yok.</div>';
-    const mark = async (id, dt) => { const { error } = await sb.rpc('deal_payment_mark', { p_id:id, p_date:dt }); if (error) return toast(dbErr(error), true);
-      const r = all.find(x => x.id === id); r.received_at = dt; r.received_name = dt ? (S.profile.full_name || S.profile.email) : null;
-      const sp = (S.payments || []).find(x => x.id === id); if (sp) sp.received_at = dt;
-      toast(dt ? 'Tahsil edildi olarak işaretlendi' : 'Geri alındı'); viewCollections(); };
+    const mark = async (id, dt) => { if (await payMark(id, dt)) viewCollections(); };
     qa('.colok').forEach(b => b.onclick = () => { const dt = q(`.coldt[data-id="${b.dataset.id}"]`).value; if (!dt) return toast('Paranın geldiği günü seç', true); if (dt > T) return toast('Gelecek tarih olamaz', true); busy(b, () => mark(+b.dataset.id, dt)); });
     qa('.colundo').forEach(b => b.onclick = () => { if (confirmTwice(b, 'emin misin?')) busy(b, () => mark(+b.dataset.id, null)); });
   };
@@ -2303,8 +2408,7 @@ async function viewCollections(){
     <div class="kpi"><div class="v" style="font-size:18px">${money(open.filter(r => r.due_date >= T && r.due_date <= in3))}</div><div class="l">Önümüzdeki 3 ay</div><div class="d">${open.filter(r => r.due_date >= T && r.due_date <= in3).length} ödeme</div></div>
     <div class="kpi"><div class="v" style="font-size:18px">${money(all.filter(r => (r.received_at || '').slice(0, 7) === mo))}</div><div class="l">Bu ay gelen</div><div class="d">${all.filter(r => (r.received_at || '').slice(0, 7) === mo).length} ödeme</div></div>
   </div>
-  ${noPlan.length ? `<details class="banner"><summary><b>${noPlan.length} üretimdeki siparişin ödeme planı yok</b></summary><ul style="margin:6px 0 0;padding-left:18px">${noPlan.map(d => `<li><a href="#/duzenle/${d.id}" class="mono">${esc(refNo(d))}</a> ${esc(custName(d))}</li>`).join('')}</ul></details>` : ''}
-  ${offPlan.length ? `<details class="banner"><summary><b>${offPlan.length} siparişin ödeme planı sipariş tutarını tutmuyor</b></summary><ul style="margin:6px 0 0;padding-left:18px">${offPlan.map(x => `<li>${S.deals.some(d => d.id === x.r.deal_id) ? `<a href="#/duzenle/${x.r.deal_id}" class="mono">${esc(x.r.ref_no || '')}</a>` : `<span class="mono">${esc(x.r.ref_no || '')}</span>`} ${esc(x.r.customer || '')}: ${esc(x.c.msg)}</li>`).join('')}</ul></details>` : ''}
+  ${colWarn(all)}
   <div class="toolbar"><div class="seg" id="coltab">${[['bekleyen', 'Bekleyen'], ['gecikmis', 'Gecikmiş'], ['gelen', 'Gelenler'], ['tumu', 'Tümü']].map(([k, l]) => `<button type="button" data-t="${k}" class="${st.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <input type="search" id="colq" placeholder="Sipariş, müşteri, not ara" value="${esc(st.q)}" aria-label="Ara"></div>
   <div class="tablewrap" id="coltbl"></div>`);
@@ -4570,7 +4674,19 @@ function purGroups(mode, rows, PD){
   return [...[...m.values()].sort((a, b) => b.ref.localeCompare(a.ref, 'tr')), ...(gen.length ? [{ key:'gen', name:'Genel kullanım', rows:gen }] : []), ...(none.length ? [{ key:'none', name:'Siparişe bağlı değil', rows:none }] : [])];
 }
 const purState = { tab:'open', q:'', unit:'', year:'', who:'', bom:'', urg:'', pkg:'', deal:'', st:'' };
+// durum listeden de seç → Kaydet ile değişir (ayrıntı sayfasındaki kuralın aynısı); teslim alma ve red yalnız talebin içinde
+function purStatusBind(sels, pOf, draw){
+  sels.forEach(sel => { const pr = pOf(+sel.closest('[data-pid]').dataset.pid), box = sel.nextElementSibling; box.onclick = e => e.stopPropagation();
+      sel.onchange = () => { const ns = sel.value; if (ns === pr.status) { box.hidden = true; return; } const eta = ns === 'siparis_verildi';
+        box.hidden = false; box.innerHTML = `${eta ? `<label class="f">Tahmini termin<input type="date" min="${today()}" value="${esc(pr.expected_at || '')}"></label>` : ''}<button type="button" class="btn sm primary">Kaydet</button> <button type="button" class="btn sm">Vazgeç</button>`;
+        const [ok, no] = box.querySelectorAll('button'), inp = box.querySelector('input'); no.onclick = () => { sel.value = pr.status; box.hidden = true; };
+        ok.onclick = async () => { const up = { status:ns }; if (eta) { if (!inp.value) { inp.focus(); return toast('Tahmini termin girin', true); } up.expected_at = inp.value; }
+          ok.disabled = true; const { data, error } = await sb.from('purchases').update(up).eq('id', pr.id).select('*');
+          if (error || !data || !data.length) { ok.disabled = false; return toast(error ? dbErr(error) : 'Bu talebi değiştirme yetkin yok', true); }
+          Object.assign(pr, up); toast('Durum kaydedildi: ' + PUR_ST[ns]); S.stockLoaded = false; loadPurCount(); draw(); }; }; });
+}
 async function viewPurchases(){
+  if (yOn('alimlar') && !yQuery()) return yPur();
   await loadStock();
   const { data, error } = await fetchAll(() => sb.from('purchases').select('*').order('requested_at', { ascending:false, nullsFirst:false }).order('id', { ascending:false }));
   const P = error ? [] : data, s = purState, Y = new Date().getFullYear(), mon = today().slice(0, 7);
@@ -4647,15 +4763,7 @@ async function viewPurchases(){
     qa('#ptbl tr.grphead').forEach(r => { const go = () => { const k = r.dataset.g; purCollapsed.has(k) ? purCollapsed.delete(k) : purCollapsed.add(k); draw(); qa('#ptbl tr.grphead').find(x => x.dataset.g === k)?.focus(); };
       r.onclick = go; r.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
     rowNav('#ptbl tr[data-pid]', 'pid', 'alimlar');
-    // durum listeden de seç → Kaydet ile değişir (ayrıntı sayfasındaki kuralın aynısı); teslim alma ve red yalnız talebin içinde
-    qa('#ptbl .pstq').forEach(sel => { const pr = P.find(x => x.id === +sel.closest('tr').dataset.pid), box = sel.nextElementSibling; box.onclick = e => e.stopPropagation();
-      sel.onchange = () => { const ns = sel.value; if (ns === pr.status) { box.hidden = true; return; } const eta = ns === 'siparis_verildi';
-        box.hidden = false; box.innerHTML = `${eta ? `<label class="f">Tahmini termin<input type="date" min="${today()}" value="${esc(pr.expected_at || '')}"></label>` : ''}<button type="button" class="btn sm primary">Kaydet</button> <button type="button" class="btn sm">Vazgeç</button>`;
-        const [ok, no] = box.querySelectorAll('button'), inp = box.querySelector('input'); no.onclick = () => { sel.value = pr.status; box.hidden = true; };
-        ok.onclick = async () => { const up = { status:ns }; if (eta) { if (!inp.value) { inp.focus(); return toast('Tahmini termin girin', true); } up.expected_at = inp.value; }
-          ok.disabled = true; const { data, error } = await sb.from('purchases').update(up).eq('id', pr.id).select('*');
-          if (error || !data || !data.length) { ok.disabled = false; return toast(error ? dbErr(error) : 'Bu talebi değiştirme yetkin yok', true); }
-          Object.assign(pr, up); toast('Durum kaydedildi: ' + PUR_ST[ns]); S.stockLoaded = false; loadPurCount(); draw(); }; }; });
+    purStatusBind(qa('#ptbl .pstq'), id => P.find(x => x.id === id), draw);
     qa('#ptbl .urgbtn').forEach(bt => bt.onclick = async e => { e.stopPropagation(); const pr = P.find(x => x.id === +bt.closest('tr').dataset.pid), nu = pr.urgency === 'acil' ? 'normal' : 'acil';
       const { error } = await sb.from('purchases').update({ urgency:nu }).eq('id', pr.id); if (error) return toast(dbErr(error), true); pr.urgency = nu; toast(nu === 'acil' ? 'Acil olarak işaretlendi' : 'Aciliyet kaldırıldı'); loadPurCount(); draw(); });
   };
@@ -5038,6 +5146,7 @@ const bindAccForm = (box, a, done) => {
 const SUP_RISK = { 'Düşük':'Düşük', 'Orta':'Orta', 'Yüksek':'Yüksek', 'Kritik':'Kritik' };
 const supRiskPill = s => `${s.risk_level ? ` <span class="pill ${s.risk_level === 'Kritik' || s.risk_level === 'Yüksek' ? 'sp-high' : s.risk_level === 'Orta' ? 'p-amber' : 'p-green'}">risk ${esc(s.risk_level.toLocaleLowerCase('tr'))}</span>` : ''}${s.single_source ? ' <span class="pill p-amber">tek kaynak</span>' : ''}`;
 async function viewSuppliers(id){
+  if (!id && yOn('tedarikciler')) return yTed();
   const ed = canPurchase(), edq = ed || canQ();
   const [sr, ar] = await Promise.all([sb.from('suppliers').select('*').order('name'), ed ? sb.from('supplier_accounts').select('*').order('name') : Promise.resolve({ data:[] })]);
   const all = sr.data || [], ACC = ar.error ? [] : (ar.data || []);
@@ -5523,7 +5632,9 @@ const attTodaySection = () => {
 };
 
 const attState = { week:'' };
+const attWrite = (pid, d, v) => v ? sb.from('att_days').upsert({ person_id:pid, day:d, code:v, updated_by:S.profile.id, updated_at:new Date().toISOString() }) : sb.from('att_days').delete().eq('person_id', pid).eq('day', d);
 async function viewAttendance(arg){
+  if (!arg && yOn('calisma-plani')) return yAtt();
   const s = attState, td = today();
   if (arg && /^\d{4}-\d{2}-\d{2}$/.test(arg)) s.week = mondayOf(arg);
   if (!s.week) s.week = mondayOf(td);
@@ -5563,7 +5674,7 @@ async function viewAttendance(arg){
   qa('.attcell').forEach(btn => btn.onclick = () => { const pid = +btn.closest('tr').dataset.p, d = btn.dataset.d;
     if (!adm && lockOf(pid, d)) { if (!tr.error && d <= td) return askTime(btn, pid, d); return toast('Bu günü yönetici geç olarak işaretledi; değiştirilemez.', true); }
     const pick = async v => { if (v === '__t') return askTime(btn, pid, d); if (v === code(pid, d) && !(adm && v === 'G' && !lockOf(pid, d))) return; // yönetici kişinin yazdığı G'yi yeniden seçerek kilitler
-    const r = v ? await sb.from('att_days').upsert({ person_id:pid, day:d, code:v, updated_by:S.profile.id, updated_at:new Date().toISOString() }) : await sb.from('att_days').delete().eq('person_id', pid).eq('day', d);
+    const r = await attWrite(pid, d, v);
     if (r.error) { toast(dbErr(r.error), true); return viewAttendance(); }
     const x = D.find(y => y.person_id === pid && y.day === d);
     const lk = adm && v === 'G';
@@ -7016,7 +7127,7 @@ async function viewKys(){
   if (pc && kInst(K, P, pc)) inst = (await sb.from('kys_records').select('*').eq('project_id', P.id).eq('code', pc).eq('kind', 'doc').maybeSingle()).data || null;
   const html = sub === 'belgeler' ? kysDocs(K) : sub === 'm' ? kysModule(K, code) : sub === 'i' ? kysItem(K, code)
     : sub === 'proje' ? (arg === 'yeni' ? kysProjectForm(K) : !P ? kysProjects(K) : arg2 === 'duzenle' ? kysProjectForm(K, P) : pc ? (!K.BY[pc] ? '<h1>Belge bulunamadı</h1><p><a href="#/kalite/belgeler">Doküman listesine dön</a></p>' : kInst(K, P, pc) ? kysInst(K, P, pc, inst) : kysItem(K, pc, P)) : await kysProject(K, P))
-    : kysHome(K);
+    : canQ() && yOn('kalite') ? yKys(K) : kysHome(K);
   shell(!canQ() ? 'giris-kontrol' : sub === 'proje' ? 'kalite/proje' : 'kalite', `<div class="kys">${canQ() ? kysNav(K, sub, code) : ''}${html}</div>`);
   q('#kmsel') && (q('#kmsel').onchange = e => { if (e.target.value) location.hash = '#/kalite/m/' + e.target.value; });
   q('#kdq') && (q('#kdq').oninput = e => { kysQ = e.target.value.trim(); q('#kdtb').innerHTML = kysDocsRows(K); });

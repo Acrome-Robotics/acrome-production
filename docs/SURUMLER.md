@@ -51,4 +51,5 @@ index.html'deki `?v=` değeri her varlık değişikliğinde commit kancası tara
 | 202612230020 | 22.12.2026 22:06 | Sol menünün başında "Menüde ara": yazdıkça menü satırları süzülür (Türkçe harf, bölüm adı, birden çok kelime), Enter ilk satırı açar, Esc temizler; bulunamazsa yazılan üst çubuktaki kayıt aramasına taşınır |
 | 202612230301 | 23.12.2026 03:01 | Dış izleyici (kalite) rolü: Acrome dışından kalite yetkilisi yalnız genel kalite dokümanlarını, boş formları ve kendisine seçilen projenin belgeleriyle form kayıtlarını salt okunur görür; çıktıda damga. Kullanıcılar sayfasında rol + proje seçimi (SQL canlıda, geri alma dosyasıyla) |
 | 202612230318 | 23.12.2026 03:18 | Yeni görünüm: kısa menü ve sekmeler, görsel sayfalar (Bugün, Üretim hattı / takvim, Bekleyen siparişler, Açık fırsatlar, Support, RMA, Uygunsuzluklar, BOM, stok), sağdan açılan sipariş paneli. Eski görünüm aynen durur, Hesap menüsünden kişi başına geçilir (user_prefs; SQL yok) |
-| 202612230323 | 23.12.2026 03:23 | (bu commit; mesajı bir sonraki commit'te yazılır) |
+| 202612230323 | 23.12.2026 03:23 | Yeni görünüm düzeltmesi: açık fırsat kartında uzun ürün listesi taşmaz, RMA arıza yazısı iki satır |
+| 202612230336 | 23.12.2026 03:36 | (bu commit; mesajı bir sonraki commit'te yazılır) |
