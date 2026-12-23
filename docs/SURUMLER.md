@@ -54,4 +54,5 @@ index.html'deki `?v=` değeri her varlık değişikliğinde commit kancası tara
 | 202612230323 | 23.12.2026 03:23 | Yeni görünüm düzeltmesi: açık fırsat kartında uzun ürün listesi taşmaz, RMA arıza yazısı iki satır |
 | 202612230336 | 23.12.2026 03:36 | Yeni görünüm, ikinci grup: Talepler, Tedarikçiler, Tahsilat, Tüm kayıtlar, Yoklama ve Kalite panosu. Kayıtlar eski sayfalarla ortak işlevlerle yazılır; eski görünüm değişmedi (SQL yok) |
 | 202612230348 | 23.12.2026 03:48 | Yeni görünüm incelemesi: Yoklama eski tablosuyla açılır; Bugün'de eski kutular + iş akışı ve sevk haftaları; Support aciliyet grupları; BOM'da yapılabilir / gereken / eksik parça; takvim, stok, RMA, tedarikçi, tahsilat ve kalite panosu düzeltmeleri. Eski görünüm değişmedi (SQL yok) |
-| 202612230355 | 23.12.2026 03:55 | (bu commit; mesajı bir sonraki commit'te yazılır) |
+| 202612230355 | 23.12.2026 03:55 | Bugün: gecikme sayısı tek tanım (üretimdeki, tarihi geçmiş müşteri siparişi); dahili iş ve üretime alınmamış ayrı satırda; Üretim hattı süzgeci 'Tarihi geçen' (SQL yok) |
+| 202612231814 | 23.12.2026 18:14 | (bu commit; mesajı bir sonraki commit'te yazılır) |

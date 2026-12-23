@@ -4525,8 +4525,8 @@ function pcbWho(name, val){
 }
 function pcbForm(id, l){
   const me = l.id ? null : S.profile.full_name;
-  return `<form id="${id}" class="fs plain" novalidate><div class="row r4"><label class="f">PCB<input type="text" name="pcb" list="pcbnames" value="${esc(l.pcb || '')}"></label><label class="f">Versiyon<input type="text" name="version" value="${esc(l.version || '')}"></label><label class="f">Tarih<input type="date" name="at" value="${esc(l.at ? String(l.at).slice(0, 10) : today())}"></label><label class="f">Sebep<input type="text" name="reason" list="reasons" value="${esc(l.reason || '')}"></label></div>
-    <div class="row r2"><label class="f">Teslim eden${pcbWho('given_by', l.id ? l.given_by : me)}</label><label class="f">Teslim alan${pcbWho('received_by', l.received_by)}</label></div>
+  return `<form id="${id}" class="fs plain" novalidate><div class="row r4"><label class="f">Kart no<input type="text" name="no" maxlength="15" value="${esc(l.no || '')}" ${l.id ? 'disabled' : 'placeholder="boşsa otomatik verilir"'}></label><label class="f">PCB<input type="text" name="pcb" list="pcbnames" value="${esc(l.pcb || '')}"></label><label class="f">Versiyon<input type="text" name="version" value="${esc(l.version || '')}"></label><label class="f">Tarih<input type="date" name="at" value="${esc(l.at ? String(l.at).slice(0, 10) : today())}"></label></div>
+    <div class="row r3"><label class="f">Sebep<input type="text" name="reason" list="reasons" value="${esc(l.reason || '')}"></label><label class="f">Teslim eden${pcbWho('given_by', l.id ? l.given_by : me)}</label><label class="f">Teslim alan${pcbWho('received_by', l.received_by)}</label></div>
     <div class="row r4"><label class="f" style="grid-column:span 2">Not<input type="text" name="note" value="${esc(l.note || '')}"></label><label class="f">Sıcaklık °C <span class="hint">üretim ortamı</span><input type="number" step="0.1" name="temp_c" value="${l.temp_c ?? ''}"></label><label class="f">Nem %RH<input type="number" step="0.1" min="0" max="100" name="rh_pct" value="${l.rh_pct ?? ''}"></label></div>
     <p class="btnrow"><button class="btn primary">Kaydet</button>${l.id ? `<button type="button" class="btn danger" data-del>Sil</button>` : ''}</p></form>
     <datalist id="pcbnames">${[...new Set(S.pcbs.map(p => p.pcb))].map(n => `<option value="${esc(n)}">`).join('')}</datalist><datalist id="reasons">${PCB_REASONS.map(n => `<option value="${n}">`).join('')}</datalist>`;
@@ -4588,21 +4588,27 @@ async function viewPcb(tab){
       const { error } = await sb.from('pcb_boards').insert({ pcb:f.pcb.value.trim(), version:f.version.value.trim(), grp:f.grp.value }); if (error) return toast(dbErr(error), true); toast('Eklendi'); viewPcb(); });
   } else {
     const mine = l => ed || l.created_by === S.profile.id || [l.given_by, l.received_by].some(n => nkey(n) && nkey(n) === nkey(S.profile.full_name));
+    const canDel = l => ed || l.created_by === S.profile.id;
+    const delLog = async (btn, l) => { if (!confirmTwice(btn, 'emin misin? tekrar bas')) return;
+      const { error } = await sb.from('pcb_log').delete().eq('id', l.id); if (error) return toast(dbErr(error), true); toast('Kayıt silindi'); viewPcb('takip'); };
     const F = { p:'', k:'', r:'', q:'' };
     const draw = () => { const r = log.filter(l => (!F.p || nkey(l.given_by) === F.p || nkey(l.received_by) === F.p) && (!F.k || l.pcb === F.k) && (!F.r || l.reason === F.r)
         && (!F.q || [l.no, l.pcb, l.version, l.reason, l.given_by, l.received_by, l.note].join(' ').toLocaleLowerCase('tr').includes(F.q)));
-      q('#ltbl').innerHTML = r.length ? `<table><thead><tr><th class="nosort">No</th><th class="nosort">Tarih</th><th class="nosort">PCB</th><th class="nosort">Sebep</th><th class="nosort">Teslim eden → alan</th><th class="nosort">Not</th><th class="nosort"></th></tr></thead><tbody>${r.slice(0, 500).map(l => `<tr data-l="${l.id}" style="cursor:default"><td class="mono">${esc(l.no || '')}</td><td style="white-space:nowrap">${fmtD(l.at)}</td><td>${esc(l.pcb || '')} <span class="sub mono">${esc(l.version || '')}</span></td><td>${esc(l.reason || '')}</td><td>${esc(l.given_by || '—')} → ${esc(l.received_by || '—')}</td><td class="sub">${esc(l.note || '')}${l.temp_c != null || l.rh_pct != null ? `<div>${[l.temp_c != null && fmtQ(l.temp_c) + ' °C', l.rh_pct != null && '%' + fmtQ(l.rh_pct) + ' RH'].filter(Boolean).join(' · ')}</div>` : ''}${l.updated_at ? `<div>düzeltildi ${fmtDT(l.updated_at)}</div>` : ''}</td><td>${mine(l) ? `<button type="button" class="linkbtn led">düzenle</button>` : ''}${/ar[ıi]za|hurda/i.test(l.reason || '') ? ' ' + ncrBtn('pcb_log', l.id) : ''}</td></tr>`).join('')}</tbody><tfoot><tr class="tfoot"><td colspan="7">${r.length} kayıt${r.length > 500 ? ' (ilk 500)' : ''}</td></tr></tfoot></table>` : '<div class="empty">Kayıt yok.</div>';
+      q('#ltbl').innerHTML = r.length ? `<table><thead><tr><th class="nosort">No</th><th class="nosort">Tarih</th><th class="nosort">PCB</th><th class="nosort">Sebep</th><th class="nosort">Teslim eden → alan</th><th class="nosort">Not</th><th class="nosort"></th></tr></thead><tbody>${r.slice(0, 500).map(l => `<tr data-l="${l.id}" style="cursor:default"><td class="mono">${esc(l.no || '')}</td><td style="white-space:nowrap">${fmtD(l.at)}</td><td>${esc(l.pcb || '')} <span class="sub mono">${esc(l.version || '')}</span></td><td>${esc(l.reason || '')}</td><td>${esc(l.given_by || '—')} → ${esc(l.received_by || '—')}</td><td class="sub">${esc(l.note || '')}${l.temp_c != null || l.rh_pct != null ? `<div>${[l.temp_c != null && fmtQ(l.temp_c) + ' °C', l.rh_pct != null && '%' + fmtQ(l.rh_pct) + ' RH'].filter(Boolean).join(' · ')}</div>` : ''}${l.updated_at ? `<div>düzeltildi ${fmtDT(l.updated_at)}</div>` : ''}</td><td>${mine(l) ? `<button type="button" class="linkbtn led">düzenle</button>` : ''}${canDel(l) ? ` · <button type="button" class="linkbtn ldel">sil</button>` : ''}${/ar[ıi]za|hurda/i.test(l.reason || '') ? ' ' + ncrBtn('pcb_log', l.id) : ''}</td></tr>`).join('')}</tbody><tfoot><tr class="tfoot"><td colspan="7">${r.length} kayıt${r.length > 500 ? ' (ilk 500)' : ''}</td></tr></tfoot></table>` : '<div class="empty">Kayıt yok.</div>';
       qa('#ltbl .led').forEach(b => b.onclick = () => { const tr = b.closest('tr'), l = log.find(x => x.id === +tr.dataset.l);
         if (tr.nextElementSibling && tr.nextElementSibling.classList.contains('ledrow')) return tr.nextElementSibling.remove();
         const er = document.createElement('tr'); er.className = 'ledrow'; er.innerHTML = `<td colspan="7">${pcbForm('lef' + l.id, l)}</td>`; tr.after(er);
         bindPcbForm(q('#lef' + l.id), async (o, f) => { const { data, error } = await sb.from('pcb_log').update(o).eq('id', l.id).select('id');
             if (error) return toast(dbErr(error), true); if (!data || !data.length) return toast('Bu kaydı düzenleme yetkin yok', true); toast('Kaydedildi'); viewPcb('takip'); },
-          (ed || l.created_by === S.profile.id) ? async btn => { if (!confirmTwice(btn, 'emin misin? tekrar bas')) return;
-            const { error } = await sb.from('pcb_log').delete().eq('id', l.id); if (error) return toast(dbErr(error), true); toast('Kayıt silindi'); viewPcb('takip'); } : null); }); };
+          canDel(l) ? btn => delLog(btn, l) : null); });
+      qa('#ltbl .ldel').forEach(b => b.onclick = () => delLog(b, log.find(x => x.id === +b.closest('tr').dataset.l))); };
     draw();
     q('#lfp').onchange = e => { F.p = e.target.value; draw(); }; q('#lfk').onchange = e => { F.k = e.target.value; draw(); }; q('#lfr').onchange = e => { F.r = e.target.value; draw(); };
     q('#lq').oninput = e => { F.q = e.target.value.trim().toLocaleLowerCase('tr'); draw(); };
-    q('#lnf') && bindPcbForm(q('#lnf'), async o => { const { error } = await sb.from('pcb_log').insert(o); if (error) return toast(dbErr(error), true); toast('Kaydedildi'); viewPcb('takip'); });
+    q('#lnf') && bindPcbForm(q('#lnf'), async (o, f) => { let no = f.no.value.trim();
+      if (/^\d+$/.test(no)) no = no.padStart(7, '0'); // otomatik numaralarla aynı biçim
+      if (no) { const { data, error } = await sb.from('pcb_log').select('id').eq('no', no); if (error) return toast(dbErr(error), true); if (data.length) return toast(`${no} numaralı kart zaten kayıtlı`, true); o.no = no; }
+      const { error } = await sb.from('pcb_log').insert(o); if (error) return toast(dbErr(error), true); toast('Kaydedildi'); viewPcb('takip'); });
   }
 }
 
