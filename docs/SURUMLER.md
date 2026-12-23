@@ -53,4 +53,5 @@ index.html'deki `?v=` değeri her varlık değişikliğinde commit kancası tara
 | 202612230318 | 23.12.2026 03:18 | Yeni görünüm: kısa menü ve sekmeler, görsel sayfalar (Bugün, Üretim hattı / takvim, Bekleyen siparişler, Açık fırsatlar, Support, RMA, Uygunsuzluklar, BOM, stok), sağdan açılan sipariş paneli. Eski görünüm aynen durur, Hesap menüsünden kişi başına geçilir (user_prefs; SQL yok) |
 | 202612230323 | 23.12.2026 03:23 | Yeni görünüm düzeltmesi: açık fırsat kartında uzun ürün listesi taşmaz, RMA arıza yazısı iki satır |
 | 202612230336 | 23.12.2026 03:36 | Yeni görünüm, ikinci grup: Talepler, Tedarikçiler, Tahsilat, Tüm kayıtlar, Yoklama ve Kalite panosu. Kayıtlar eski sayfalarla ortak işlevlerle yazılır; eski görünüm değişmedi (SQL yok) |
-| 202612230348 | 23.12.2026 03:48 | (bu commit; mesajı bir sonraki commit'te yazılır) |
+| 202612230348 | 23.12.2026 03:48 | Yeni görünüm incelemesi: Yoklama eski tablosuyla açılır; Bugün'de eski kutular + iş akışı ve sevk haftaları; Support aciliyet grupları; BOM'da yapılabilir / gereken / eksik parça; takvim, stok, RMA, tedarikçi, tahsilat ve kalite panosu düzeltmeleri. Eski görünüm değişmedi (SQL yok) |
+| 202612230355 | 23.12.2026 03:55 | (bu commit; mesajı bir sonraki commit'te yazılır) |
