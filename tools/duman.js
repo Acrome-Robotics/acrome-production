@@ -16,20 +16,23 @@ if (!mockDir || !chrome || typeof WebSocket === 'undefined') {
   process.exit(0);
 }
 
-const ROLES = { admin: ['admin'], satis: ['sales', 'orders'], uretim: ['production'], alim: ['purchasing', 'stock'], kalite: ['kalite'], muhasebe: ['muhasebe'] };
-const roleNames = opt('--rol') ? [opt('--rol')] : has('--hizli') ? ['admin', 'satis'] : ['admin', 'satis', 'uretim', 'alim'];
+const ROLES = { admin: ['admin'], satis: ['sales', 'orders'], uretim: ['production'], alim: ['purchasing', 'stock'], kalite: ['kalite'], muhasebe: ['muhasebe'], dis: ['dis_kalite'] };
+const roleNames = opt('--rol') ? [opt('--rol')] : has('--hizli') ? ['admin', 'satis'] : ['admin', 'satis', 'uretim', 'alim', 'dis'];
 const WAIT = +process.env.DUMAN_BEKLE || 350;
 
 // rotalar: route() gövdesindeki case 'x' ve p === 'x' ifadeleri + sahte veride var olan birkaç ayrıntı sayfası
 const src = fs.readFileSync(path.join(root, 'app.js'), 'utf8'), i0 = src.indexOf('function route(){'), i1 = src.indexOf('\n}\n', i0), body = src.slice(i0, i1);
 const routes = [...new Set([...body.matchAll(/case '([a-z0-9-]+)'/g), ...body.matchAll(/p === '([a-z0-9-]+)'/g)].map(m => m[1]))];
 if (!routes.length) { console.error('duman: route() içinde rota bulunamadı (app.js yapısı değişti mi?)'); process.exit(1); }
-const extra = ['kayit/1', 'support/1', 'alimlar/1', 'rma/1', 'stok/1', 'bom/1', 'kalite/i/ACR-LS-UY-01', 'kalite/m/uygunsuzluk', 'kalite/belgeler', 'kayitlar/production', 'kayitlar/pipeline', 'cihaz/ACRPO917-0101', 'kalite/denetim', 'kalite/hedefler', 'tedarikciler/1'];
+const extra = ['kayit/1', 'support/1', 'alimlar/1', 'rma/1', 'stok/1', 'bom/1', 'kalite/i/ACR-LS-UY-01', 'kalite/m/uygunsuzluk', 'kalite/belgeler', 'kayitlar/production', 'kayitlar/pipeline', 'cihaz/ACRPO917-0101', 'kalite/denetim', 'kalite/hedefler', 'tedarikciler/1', 'kalite/i/ACR-FR-UR-01?r=5', 'kalite/proje/4', 'kalite/proje/4/ACR-RP-PY-03'];
 
 const page = role => `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css"><link rel="icon" href="data:,"></head><body>
 <div id="app"><div class="boot">Yükleniyor…</div></div><div id="toast" role="status"></div>
 ${['mock-ortak', 'mock-satis', 'mock-alim', 'mock-ekip', 'mock'].map(f => `<script src="${f}.js"></script>`).join('\n')}
-<script>{ const M = window.MOCK, me = M.T.profiles.find(p => p.id === M.ME), r = ${JSON.stringify(ROLES[role] || [role])}; me.roles = r; me.role = r.includes('admin') ? 'admin' : r[0]; }</script>
+<script>{ const M = window.MOCK, me = M.T.profiles.find(p => p.id === M.ME), r = ${JSON.stringify(ROLES[role] || [role])}; me.roles = r; me.role = r.includes('admin') ? 'admin' : r[0];
+  // dış izleyici: veritabanındaki kys_dis_belgeler() süzgecinin sahte veriyle karşılığı
+  M.RPC.kys_dis_belgeler = () => { const c = M.T.kys_content[0], p = M.T.kys_projects.find(x => x.code === 'DLT'), g = i => i.pk ? i.pk === p.code : ['doc', 'form'].includes(i.kind);
+    return { meta: c.meta, extra: [], project: p, modules: c.modules.map(m => ({ ...m, summary: undefined, items: m.items.filter(g) })), records: [{ id: 5, code: 'ACR-FR-UR-01', record_no: 'FR-UR-01-2026-001', label: 'Deneme', status: 'Açık', project_id: p.id, updated_at: '2026-12-01T10:00:00Z', v: { 'Ürün bilgisi:Ürün': 'Deneme' } }] }; }; }</script>
 <script src="app.js"></script></body></html>`;
 const MIME = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.html': 'text/html; charset=utf-8' };
 const server = http.createServer((req, res) => {

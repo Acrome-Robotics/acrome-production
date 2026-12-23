@@ -998,3 +998,7 @@ a.rowlink{color:inherit;text-decoration:none;display:block}a.rowlink:hover{text-
 /* canlı tazeleme şeridi: yeni sürüm / güncel veri */
 .upbar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--surface);padding:10px 12px 10px 16px;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.25);font-size:14px;max-width:calc(100vw - 32px)}
 .upbar .iconbtn{color:inherit}
+/* dış izleyici: çıktının başında damga (ekranda gizli) */
+.extst{display:none}
+@media print{.extst{display:block;border:1px solid #C41E2A;color:#C41E2A;padding:4px 8px;margin:0 0 10px;font-size:11px}}
+.extst~.kys .sheet :disabled{opacity:1;background:transparent;color:var(--ink);-webkit-text-fill-color:currentColor}

@@ -5,7 +5,7 @@
 // ---------------------------------------------------------------- sabitler
 const STAGES = { qualify:'1 · Nitelendirme', advance:'2 · İlerliyor', closing:'3 · Kapanış', won:'Kazanıldı', lost:'Kaybedildi' };
 const STATUSES = { pipeline:'Fırsat', waiting:'Beklemede', production:'Üretimde', shipped:'Gönderildi', lost:'Kaybedildi', archived:'Arşiv' };
-const ROLES = { pending:'Erişim kapalı', viewer:'İzleyici', sales:'Satış', production:'Üretim', orders:'Sipariş', support:'Support', purchasing:'Satın alma', stock:'Depo / Stok', muhasebe:'Muhasebe', kalite:'Kalite', personel:'Personel', admin:'Yönetici' };
+const ROLES = { pending:'Erişim kapalı', viewer:'İzleyici', sales:'Satış', production:'Üretim', orders:'Sipariş', support:'Support', purchasing:'Satın alma', stock:'Depo / Stok', muhasebe:'Muhasebe', kalite:'Kalite', personel:'Personel', dis_kalite:'Dış izleyici (kalite)', admin:'Yönetici' };
 // rol ayrıntıları (Kullanıcılar sayfası)
 const ROLE_INFO = { viewer:'Rapor ve kayıtları görür, değiştiremez.', sales:'Fırsat ve sipariş girer, düzenler; müşteri ekler; ödeme planı girer, tahsilatı "geldi" işaretler; kaydı Silinenler’e taşır, geri alır ya da kalıcı siler.',
   production:'Üretim alanlarını (planlanan sevk, sevk tarihi, durum, gecikme) değiştirir; sipariş aşamalarını günceller (bölüm seçildiyse yalnız o aşamaları); stok, BOM ve alım taleplerini yönetir.',
@@ -16,10 +16,13 @@ const ROLE_INFO = { viewer:'Rapor ve kayıtları görür, değiştiremez.', sale
   muhasebe:'Masraf formlarının hepsini görür; onaylar, reddeder, ödendi işaretler. Faturaları girer, dekont yükler ve onaylar, tahsilatı "geldi" işaretler; aylık yoklama raporunu ve geç kalma kayıtlarını görür. Alım talebinin durumunu ve terminini değiştiremez. Tek rol buysa menüde Alımlar, Tahsilat ve Ekip görünür.',
   personel:'Yalnızca haftalık yoklamayı, daily notlarını ve kendi masraf formunu görür (atölye, stajyer vb.).',
   kalite:'Kalite menüsünü görür: kalite belgeleri ve form kayıtları, uygunsuzlukların incelenmesi ve kapatılması, kalibrasyon envanteri, tedarikçi bilgileri (onay durumu ve puan dahil), alım giriş kontrolü. Diğer sayfaları izleyici gibi görür.',
+  dis_kalite:'Acrome dışından kalite yetkilisi: yalnız genel kalite dokümanlarını, boş form şablonlarını ve kendisine seçilen projenin belgeleriyle form kayıtlarını okur; hiçbir şey değiştiremez. Başka rolle birlikte verilemez.',
   admin:'Her şey + silme, ürün yönetimi, rol verme.' };
 // yalnız Muhasebe (ve Personel) rolü olan: menüde Ekip + Alımlar (görme ve yorum)
 const accOnly = () => !!S.profile && userRoles(S.profile).includes('muhasebe') && userRoles(S.profile).every(r => r === 'muhasebe' || r === 'personel');
 const staffOnly = () => !!S.profile && userRoles(S.profile).length > 0 && userRoles(S.profile).every(r => r === 'personel');
+// dış izleyici: ayrı kısa yol; loadAll çalışmaz, yalnız kys_dis_belgeler() okunur (asıl sınır veritabanında)
+const extOnly = () => !!S.profile && userRoles(S.profile).includes('dis_kalite');
 const userRoles = p => !p ? [] : Array.isArray(p.roles) ? p.roles : p.role === 'pending' ? [] : p.role === 'support' ? ['orders','support'] : [p.role];
 // Rol önizleme (yalnız yönetici, geliştirme kontrolü için): arayüzü seçilen rollerle gösterir; veri ve yazma yetkisi yöneticininkidir.
 const PV_KEY = 'rolePreview';
@@ -103,6 +106,7 @@ function dbErr(e){
   if (/customers_name_uq/.test(m)) return 'Bu müşteri zaten kayıtlı.';
   if (/row-level security|permission/.test(m)) return 'Bu işlem için yetkiniz yok.';
   if (/expense_items_receipt_uq/.test(m)) return 'Bu fiş başka bir masraf kaleminde kullanılmış.';
+  if (/profiles_dis_tek_rol/.test(m)) return 'Dış izleyici rolü başka rolle birlikte verilemez.';
   if (/currency_ok/.test(m)) return 'Geçersiz para birimi.';
   if (/stage_status_ok/.test(m)) return 'Aşama ile durum uyumsuz (sipariş = Kazanıldı, kayıp = Kaybedildi olmalı).';
   return m;
@@ -165,6 +169,7 @@ async function start(){
   S.profile = data || { role:'pending', email:S.session.user.email }; S.realProfile = S.profile;
   { const pv = getPreview(); if (pv && Array.isArray(pv.roles) && pv.roles.length && userRoles(S.profile).includes('admin'))
       S.profile = { ...S.profile, roles:pv.roles, role:pv.roles.includes('admin') ? 'admin' : pv.roles[0], departments:pv.departments || [], _preview:true }; }
+  if (extOnly()) return startExt();
   if (S.profile.role === 'pending' || !userRoles(S.profile).length) return renderPending();
   if (staffOnly()) { Object.assign(S, { deals:[], customers:[], products:[], countries:[], issues:[], items:[], boms:[], tickets:[], rmas:[] });
     try { await Promise.all([loadAttToday(), loadNotifs()]); } catch {} window.onhashchange = navRoute; return route(); }
@@ -275,6 +280,7 @@ function navBind(focus, openMenu){
   if (navQ) navFilter();
 }
 function shell(active, html){
+  if (extOnly()) return shellExt(active, html);
   S._dirty = false;   // yeni çizilen sayfada yazılmış bir şey yok (canlı tazeleme bunu bekler)
   const cnt = st => S.deals.filter(d => d.status === st).length;
   const openIssues = S.issues.filter(i => !i.resolved).length;
@@ -657,6 +663,7 @@ async function checkVer(){
 }
 let liveT, liveStale = false;
 async function liveRefresh(){
+  if (extOnly()) return;
   if (document.hidden) { liveStale = true; return; }
   if (pageBusy()) return upBar('Başka biri kayıtları değiştirdi; güncel veri hazır.', () => liveRefresh2());
   liveRefresh2();
@@ -682,6 +689,7 @@ function route(){
   const [p, a] = location.hash.replace(/^#\/?/,'').split('?')[0].split('/');
   window.scrollTo(0,0); if (typeof closeAttPop === 'function') closeAttPop(); if (typeof closeBell === 'function') closeBell();
   if (p === 'rol-onizleme' && realAdmin()) return viewRolePreview();
+  if (extOnly()) return p === 'sifre' ? viewNewPassword() : viewExt();
   if (p === 'masraf') return a ? viewExpenseDetail(+a) : viewExpense();
   if (p === 'masraf-liste') return canAcc() ? viewExpenseList() : viewExpense();
   if (p === 'ara') return viewSearch();
@@ -2545,11 +2553,13 @@ async function viewUsers(){
   <div class="tablewrap" id="us"><div class="empty">Yükleniyor…</div></div>`);
   const { data, error } = await sb.from('profiles').select('*').order('created_at');
   if (error) { q('#us').innerHTML = `<div class="empty">${esc(dbErr(error))}</div>`; return; }
-  const multi = data.length && Array.isArray(data[0].roles);
+  const multi = data.length && Array.isArray(data[0].roles), dis = multi && 'kys_project_id' in data[0];   // dış izleyici sütunu veritabanında henüz yoksa rol sunulmaz
+  const RU = R.filter(k => k !== 'dis_kalite' || dis), pj = dis ? (await sb.from('kys_projects').select('id,code,name,tag').order('code')).data || [] : [];
   q('#us').innerHTML = `<table><thead><tr><th class="nosort">Ad</th><th class="nosort">E-posta</th><th class="nosort">Kayıt</th><th class="nosort">Roller</th></tr></thead><tbody>${data.map(u => {
     const mine = u.id === S.profile.id, ur = userRoles(u);
     return `<tr style="cursor:default" data-u="${u.id}"><td>${esc(u.full_name||'')}</td><td>${esc(u.email)}</td><td style="white-space:nowrap">${fmtD(localYmd(u.created_at))}</td>
-    <td>${multi ? `<div class="rolechk">${R.map(k => `<label class="chk"><input type="checkbox" value="${k}" ${ur.includes(k)?'checked':''} ${mine?'disabled':''}> ${ROLES[k]}</label>`).join('')}</div>${mine ? '<div class="sub">Kendi rollerini değiştiremezsin</div>' : ''}
+    <td>${multi ? `<div class="rolechk">${RU.map(k => `<label class="chk"><input type="checkbox" value="${k}" ${ur.includes(k)?'checked':''} ${mine?'disabled':''}> ${ROLES[k]}</label>`).join('')}</div>${mine ? '<div class="sub">Kendi rollerini değiştiremezsin</div>' : ''}
+      ${dis ? `<label class="disprj sub" ${ur.includes('dis_kalite') ? '' : 'hidden'}>Göreceği proje: <select data-disprj aria-label="${esc(u.email)} göreceği proje"><option value="">Seçilmedi (hiçbir belge görünmez)</option>${pj.map(p => `<option value="${p.id}" ${u.kys_project_id === p.id ? 'selected' : ''}>${esc(p.code + ' · ' + (p.tag || p.name))}</option>`).join('')}</select></label>` : ''}
       ${Array.isArray(u.departments) ? `<div class="depchk"><span class="sub">Üretim bölümü:</span>${STG.map(([k, n]) => `<label class="chk"><input type="checkbox" data-dep="${k}" ${u.departments.includes(k)?'checked':''}> ${n}</label>`).join('')}<span class="sub">(boş = tüm aşamalar)</span></div>` : ''}`
       : `<select ${mine?'disabled':''} aria-label="${esc(u.email)} rolü">${Object.entries({ pending:ROLES.pending, viewer:ROLES.viewer, sales:ROLES.sales, production:ROLES.production, support:'Sipariş + Support', admin:ROLES.admin }).map(([k,v])=>`<option value="${k}" ${u.role===k?'selected':''}>${v}</option>`).join('')}</select>`}</td></tr>`; }).join('')}</tbody></table>
     ${multi ? '' : '<p class="note" style="padding:10px 12px;margin:0">Çoklu rol veritabanında henüz açılmadı; şimdilik tek rol seçilebiliyor.</p>'}`;
@@ -2561,10 +2571,13 @@ async function viewUsers(){
       if (id === S.profile.id) S.profile.departments = departments;
       toast(departments.length ? 'Bölüm: ' + departments.map(stgName).join(', ') : 'Bölüm kaldırıldı (tüm aşamalar)'); });
     qa('input[type=checkbox]:not([data-dep])', tr).forEach(cb => cb.onchange = async () => {
-      const roles = qa('input[type=checkbox]:checked:not([data-dep])', tr).map(x => x.value);
+      if (cb.checked) qa('input[type=checkbox]:checked:not([data-dep])', tr).forEach(x => { if (x !== cb && (cb.value === 'dis_kalite' || x.value === 'dis_kalite')) x.checked = false; });   // dış izleyici tek başına verilir
+      const roles = qa('input[type=checkbox]:checked:not([data-dep])', tr).map(x => x.value), dp = q('.disprj', tr); if (dp) dp.hidden = !roles.includes('dis_kalite');
       const { error } = await sb.from('profiles').update({ roles }).eq('id', id); if (error) return toast(dbErr(error), true);
       toast(roles.length ? 'Roller: ' + roles.map(r => ROLES[r]).join(' + ') : 'Erişim kapatıldı'); });
-    const sel = q('select', tr);
+    const dsel = q('[data-disprj]', tr);
+    dsel && (dsel.onchange = async () => { const { error } = await sb.from('profiles').update({ kys_project_id:dsel.value ? +dsel.value : null }).eq('id', id); if (error) return toast(dbErr(error), true); toast(dsel.value ? 'Göreceği proje kaydedildi' : 'Proje kaldırıldı; belge görünmez'); });
+    const sel = q('select:not([data-disprj])', tr);
     sel && (sel.onchange = async () => { const { error } = await sb.from('profiles').update({ role: sel.value }).eq('id', id); if (error) return toast(dbErr(error), true); toast('Rol güncellendi'); });
   });
 }
@@ -6168,12 +6181,15 @@ async function kysLoad(force){
   if (S.kys && !force) return S.kys;
   const [{ data, error }, pr] = await Promise.all([sb.from('kys_content').select('*').maybeSingle(), sb.from('kys_projects').select('*').order('code')]);
   if (error || !data) return (S.kys = null);
+  return (S.kys = kysBuild(data, pr.data || []));
+}
+function kysBuild(data, P){
   const M = (data.modules || []).map(m => ({ ...m, items:[...(m.items || [])] })).sort((a, b) => a.order - b.order);
   (data.extra || []).forEach(x => { const m = M.find(mm => mm.id === x.module); if (!m) return; if (x.first) m.items.unshift(x.item); else m.items.push(x.item); });
   const ITEMS = []; M.forEach((m, i) => { m._no = String(i + 1).padStart(2, '0'); m.items.forEach(it => { it._m = m; ITEMS.push(it); }); });
   const PT = (data.meta || {}).projectFile || {};
-  return (S.kys = { M, ITEMS, BY:Object.fromEntries(ITEMS.map(i => [i.code, i])), META:data.meta || {}, at:data.updated_at, by:data.updated_by_name,
-    P:pr.data || [], PT:{ chain:PT.chain || [], docs:PT.docs || {} } });
+  return { M, ITEMS, BY:Object.fromEntries(ITEMS.map(i => [i.code, i])), META:data.meta || {}, at:data.updated_at, by:data.updated_by_name,
+    P, PT:{ chain:PT.chain || [], docs:PT.docs || {} } };
 }
 const kPj = (K, id) => K.P.find(p => p.id === +id) || null;
 const kPjCode = (K, c) => c ? K.P.find(p => p.code === c) || null : null;
@@ -6197,7 +6213,7 @@ const kTbl = (K, cols, rows, reg) => `<div class="tablewrap"><table><thead><tr>$
 const kSecs = ss => (ss || []).map(s => `<div class="sec"><h3>${esc(s.h)}</h3><div class="p">${kSafe(s.p)}</div></div>`).join('');
 const kTables = (K, it) => [].concat(it.table || [], it.tables || []).map(t => `${t.caption ? `<div class="cap">${esc(t.caption)}</div>` : ''}${kTbl(K, t.columns, t.rows)}`).join('');
 const kHist = (K, it) => `<div class="sec khist"><h3>Revizyon geçmişi</h3>${kTblRaw(['Rev', 'Tarih', 'Açıklama'], (it.history || [[it.rev || '00', kDate(K, it), 'İlk yayın']]).slice().reverse())}</div>`;
-const kLive = it => KYS_LIVE[it.code] ? `<p class="banner info noprint">Güncel kayıtlar Acrome ERP yazılımında tutulur: <a href="${KYS_LIVE[it.code][0]}">${KYS_LIVE[it.code][1]} →</a>${it.kind === 'form' ? '' : ' Aşağıdaki döküm belgenin yayın tarihindeki durumdur.'}</p>` : '';
+const kLive = it => KYS_LIVE[it.code] && !extOnly() ? `<p class="banner info noprint">Güncel kayıtlar Acrome ERP yazılımında tutulur: <a href="${KYS_LIVE[it.code][0]}">${KYS_LIVE[it.code][1]} →</a>${it.kind === 'form' ? '' : ' Aşağıdaki döküm belgenin yayın tarihindeki durumdur.'}</p>` : '';
 const kHead = (K, it, o) => `<div class="dochead"><div class="lg">${kLogo}ACROME</div><div class="tt">${esc(o.title)}<small>${esc(o.proj || (kProc(it) ? '' : kType(it)))}</small></div>
   <div class="mt"><div><b>Doküman no</b><span>${esc(o.no)}</span></div><div><b>Revizyon</b><span>${esc(o.rev)}</span></div><div><b>Yayın tarihi</b><span>${esc(o.date)}</span></div>${kProc(it) ? '' : `<div><b>Doküman sahibi</b><span>${esc(it.owner)}</span></div>`}<div><b>Süreç</b><span>${it._m._no}</span></div></div></div>`;
 
@@ -6420,13 +6436,13 @@ function kysItem(K, code, P){
   // başka projenin bağlamında içerikteki proje satırları gösterilmez; yalnız o projeye eklenen kayıtlar
   const body = it.kind === 'doc' ? kSecs(it.sections) + kTables(K, it) + kHist(K, it) : it.kind === 'form' ? kysForm(K, it, P)
     : it.kind === 'register' ? (own ? `${it.note ? `<p class="small" style="color:var(--ink)">${kSafe(it.note)}</p>` : ''}${rows ? '<div id="krisk"></div>' : kTbl(K, it.columns, it.rows, true)}${src}` : '') : kysReport(K, it) + src + kHist(K, it);
-  const frm = it.kind === 'form' && !live && !(it.projectOnly && !P);
-  return `<div class="crumbs noprint">${kCrumb(it, P)}</div>${kLive(it)}${it.projectOnly && !P ? `<p class="banner info noprint">Bu form projeye özeldir; proje sayfasından doldurulur: ${K.P.filter(p => p.status === 'aktif').map(p => `<a href="${kHref(it.code, p)}">${esc(p.code)} · ${esc(kPName(p))}</a>`).join(' · ') || 'aktif proje yok'}</p>` : ''}
+  const ext = extOnly(), frm = it.kind === 'form' && !live && !ext && !(it.projectOnly && !P);
+  return `<div class="crumbs noprint">${kCrumb(it, P)}</div>${kLive(it)}${it.projectOnly && !P && !ext ? `<p class="banner info noprint">Bu form projeye özeldir; proje sayfasından doldurulur: ${K.P.filter(p => p.status === 'aktif').map(p => `<a href="${kHref(it.code, p)}">${esc(p.code)} · ${esc(kPName(p))}</a>`).join(' · ') || 'aktif proje yok'}</p>` : ''}
   <div class="toolbar noprint"><button class="btn primary" data-print="1">Yazdır / PDF</button>${it.kind === 'form' && it.pk && own ? `<div class="seg" id="kfm"><button data-v="proj" class="${kysMode === 'proj' ? 'on' : ''}">Proje bilgileriyle</button><button data-v="bos" class="${kysMode === 'bos' ? 'on' : ''}">Boş form</button></div>` : ''}
   <span style="flex:1"></span>${kSib(it, P)}</div>
   <div class="sheet${(it.columns || []).length > 8 ? ' wide' : ''}${kProc(it) ? ' proc' : ''}" id="ksheet">${head}${kProc(it) ? `<div class="pbody">${body}</div>` : body}<p class="small" style="margin-top:18px">${esc(K.META.footer || '')}</p></div>
   ${it.kind === 'form' || it.kind === 'register' ? `<div class="panel noprint mt kys-hist">${kHist(K, it)}</div>` : ''}
-  ${frm ? '<div class="savebar noprint"><span class="sub" id="kcur"></span><button class="btn" id="kclear">Yeni kayıt</button><button class="btn primary" id="ksave">Kaydet</button></div>' : ''}${frm || (it.kind === 'register' && !live && !rows) ? '<div class="noprint" id="krecs"></div>' : ''}`;
+  ${frm ? '<div class="savebar noprint"><span class="sub" id="kcur"></span><button class="btn" id="kclear">Yeni kayıt</button><button class="btn primary" id="ksave">Kaydet</button></div>' : ''}${frm || (it.kind === 'register' && !live && !rows && !ext) ? '<div class="noprint" id="krecs"></div>' : ''}`;
 }
 // projenin kendi belgesi (kys_records 'doc'): taslakta düzenlenir, yürürlüğe alınınca değişmez; değişiklik yeni revizyonla
 function kysInst(K, P, code, d){
@@ -6625,6 +6641,10 @@ function kysRecalc(){
 // form kayıtları alan anahtarıyla saklanır (data.v = { 'grup:etiket': değer }); alan sırası değişse de eski kayıt doğru açılır
 // data.log: her kaydedişte durum (aynı gün aynı durum tek satır) — gözden geçirme geçmişi
 const kLogH = log => (log || []).length ? `<div class="sec"><h3>Durum / gözden geçirme geçmişi</h3>${kTblRaw(['Tarih', 'Durum', 'Kaydeden'], log.slice().reverse().map(x => [fmtD(x.d), x.st || '—', x.by || '']))}</div>` : '';
+// kaydın değerlerini forma yazar; tarih olarak okunamayan eski değer metin kutusunda kalır
+function kysFill(sheet, v){ kysFitRows(sheet, v);
+  qa('[data-k]', sheet).forEach(x => { const val = v[x.dataset.k]; delete x.dataset.auto; if (x.type === 'checkbox' || x.type === 'radio') x.checked = !!val; else if (x.tagName === 'SELECT' && val && ![...x.options].some(o => o.value === val)) { x.add(new Option(val, val)); x.value = val; }
+    else if (x.type === 'date' && val && !/^\d{4}-\d\d-\d\d$/.test(kDateIn(val))) { x.type = 'text'; x.value = val; } else x.value = x.type === 'date' ? kDateIn(val) : val ?? ''; }); }
 let kysRecData = null;
 function kysFormBind(K, it, P){
   const sheet = q('#ksheet'), box = q('#krecs'), F = () => qa('[data-k]', sheet), who = r => `${esc(r.updated_by_name || r.created_by_name || '')} · ${fmtDT(r.updated_at)}`;
@@ -6657,8 +6677,7 @@ function kysFormBind(K, it, P){
     box.innerHTML = `<h2>Kayıtlar <span class="tcount">${R.length}</span></h2>` + (error ? `<div class="empty">${esc(dbErr(error))}</div>` : R.length ? `<div class="tablewrap"><table><thead><tr><th class="nosort">Kayıt no</th><th class="nosort">Kayıt</th><th class="nosort">Proje</th><th class="nosort">Durum</th><th class="nosort">Son değişiklik</th><th class="nosort"></th></tr></thead><tbody>${R.filter((r, i) => kAll || i < 5 || r.id === kRid).map(r => `<tr style="cursor:default" data-r="${r.id}"><td class="mono">${esc(r.record_no || '')}</td><td>${esc(r.label || '—')}</td><td>${esc((kPj(K, r.project_id) || {}).code || '')}</td><td>${esc(r.status || '')}${r.cancelled_at ? `<div class="sub">${esc(r.cancel_reason || '')}</div>` : ''}</td><td class="sub">${who(r)}</td><td><button type="button" class="btn sm kopen">Aç</button> ${r.cancelled_at || !canQ() ? '' : '<button type="button" class="btn sm kcan">İptal et</button> '}${can('admin') ? '<button type="button" class="btn sm kdel">Sil</button>' : ''}</td></tr>`).join('')}</tbody></table></div>${R.length > 5 && !kAll ? `<p class="noprint" style="margin:6px 0 0"><span class="sub">Son 5 kayıt gösteriliyor.</span> <button type="button" class="btn sm" id="kall">Tümünü göster (${R.length})</button>${it.header ? ` <a class="btn sm" href="#/kalite/m/${esc(it._m.id)}">Süreç sayfasında süz →</a>` : ''}</p>` : ''}` : '<p class="note">Bu formla henüz kayıt açılmadı. Formu doldurup "Kaydet" ile saklayın; kayıt numarası otomatik verilir.</p>');
     q('#kall', box) && (q('#kall', box).onclick = () => { kAll = true; list(); });
     qa('.kopen', box).forEach(b => b.onclick = async () => { const rid = +b.closest('tr').dataset.r, { data:r } = await sb.from('kys_records').select('*').eq('id', rid).maybeSingle(); if (!r) return toast('Kayıt okunamadı', true);
-      const v = (r.data && r.data.v) || {}; kysFitRows(sheet, v); F().forEach(x => { const val = v[x.dataset.k]; delete x.dataset.auto; if (x.type === 'checkbox' || x.type === 'radio') x.checked = !!val; else if (x.tagName === 'SELECT' && val && ![...x.options].some(o => o.value === val)) { x.add(new Option(val, val)); x.value = val; }
-      else if (x.type === 'date' && val && !/^\d{4}-\d\d-\d\d$/.test(kDateIn(val))) { x.type = 'text'; x.value = val; } else x.value = x.type === 'date' ? kDateIn(val) : val ?? ''; });   // tarih olarak okunamayan eski değer metin kutusunda kalır
+      const v = (r.data && r.data.v) || {}; kysFill(sheet, v);
       kysRec = r.id; kysRecData = r.data || {}; q('#ksave').disabled = !!r.cancelled_at; const lg = q('#klog', sheet); if (lg) lg.innerHTML = kLogH(kysRecData.log); const no = q('.krno', sheet); if (no) no.value = r.record_no || ''; q('#kcur').textContent = 'Açık kayıt: ' + (r.record_no || '') + (r.cancelled_at ? ' · iptal edildi, değiştirilemez' : ''); kysRecalc(); kGrowAll(); kdShow(kysRecData.purchase_id || null); window.scrollTo(0, 0); });
     qa('.kcan', box).forEach(b => b.onclick = () => { const rid = +b.closest('tr').dataset.r; qCancel(b, 'kys_records', rid, () => { if (kysRec === rid) q('#kclear').click(); else list(); }); });
     qa('.kdel', box).forEach(b => b.onclick = async () => { if (!confirmTwice(b, 'Emin misin?')) return; const rid = +b.closest('tr').dataset.r;
@@ -6762,6 +6781,62 @@ async function viewKys(){
   if (it && q('#krisk')) return ['ACR-LS-RK-03', 'ACR-LS-RK-04'].includes(it.code) ? kysRisk3(K, it) : kysRisk(K, it);
   if (!it || !q('#krecs')) return;
   if (it.kind === 'form') { kysFormBind(K, it, P); kGrowAll(); } else kysRows(K, it.code, it.columns || [], P);
+}
+// ---- Dış izleyici (rol dis_kalite): süzülmüş kalite belgeleri, salt okunur
+async function startExt(){
+  S.ext = null; S.extErr = '';
+  try { const { data, error } = await sb.rpc('kys_dis_belgeler'); if (error) throw error;
+    if (!data || !data.project) throw new Error('Belgeler alınamadı'); S.ext = { ...kysBuild(data, [data.project]), R:data.records || [] }; }
+  catch (e) { S.extErr = dbErr(e); }
+  window.onhashchange = navRoute; route();
+}
+const extStamp = () => `Kontrolsüz kopya · ${S.profile.email} · ${new Date().toLocaleString('tr-TR', { dateStyle:'short', timeStyle:'short' })}`;
+addEventListener('beforeprint', () => { const s = q('#extst'); if (s) s.textContent = extStamp(); });
+function shellExt(active, html){
+  const P = S.ext && S.ext.P[0], nav = [['kalite', 'Genel bakış'], ['kalite/belgeler', 'Doküman listesi'], ...(P ? [['kalite/proje/' + P.id, kPName(P)]] : [])];
+  $app.innerHTML = `<a class="skip" href="#main">İçeriğe geç</a><div class="topbar"><a class="brand" href="#/kalite" style="padding:0">${logo()} Acrome</a><button class="btn sm" id="menu" aria-expanded="false" aria-controls="side">Menü</button></div>
+  <div class="shell"><aside class="side" id="side"><button class="btn sm side-close" id="sideclose" type="button">Kapat ✕</button>
+    <a class="brand" href="#/kalite">${logo()}<div>Acrome<small>Kalite belgeleri</small></div></a>
+    <nav class="nav">${nav.map(([h, t]) => `<a href="#/${h}" class="ntop ${active === h ? 'on' : ''}">${ICON.shield}<span>${esc(t)}</span></a>`).join('')}</nav>
+    <div class="me"><b>${esc(S.profile.full_name || S.profile.email)}</b>${esc(roleLabel(S.profile))} · <button class="linkbtn" id="lo">Çıkış</button><div class="prefs">${themeSwitch()}</div></div>
+  </aside><main class="main" id="main"><p class="extst" id="extst">${esc(extStamp())}</p>${S.profile._preview ? '<div class="pvbar" role="status"><span>👁 <b>Rol önizleme:</b> dış izleyicinin göreceği belgeler.</span><span><a href="#/rol-onizleme">Değiştir</a> · <button class="linkbtn" id="pvexit">Önizlemeden çık</button></span></div>' : ''}${html}</main></div>`;
+  const side = q('#side'), open = o => { side.classList.toggle('open', o); q('#menu').setAttribute('aria-expanded', String(o)); };
+  q('#lo').onclick = () => sb.auth.signOut();
+  q('#menu').onclick = () => open(!side.classList.contains('open')); q('#sideclose').onclick = () => open(false); qa('a', side).forEach(a => a.onclick = () => open(false));
+  q('.skip').onclick = e => { e.preventDefault(); const m = q('#main'); m.tabIndex = -1; m.focus(); };
+  q('#pvexit') && (q('#pvexit').onclick = () => { try { localStorage.removeItem(PV_KEY); } catch {} location.hash = '#/kullanicilar'; location.reload(); });
+}
+const extRecs = R => R.length ? `<div class="tablewrap"><table><thead><tr>${['Kayıt no', 'Form', 'Kayıt', 'Durum', 'Son değişiklik'].map(c => `<th class="nosort">${c}</th>`).join('')}</tr></thead><tbody>${R.map(r => `<tr style="cursor:default"><td class="mono nw"><a href="${kHref(r.code, S.ext.P[0])}?r=${r.id}">${esc(r.record_no || r.code)}</a></td><td>${esc((S.ext.BY[r.code] || {}).title || r.code)}</td><td>${esc(r.label || '')}</td><td>${esc(r.status || '')}</td><td class="sub nw">${fmtD((r.updated_at || '').slice(0, 10))}</td></tr>`).join('')}</tbody></table></div>` : '<p class="note">Doldurulmuş form kaydı yok.</p>';
+function extHome(K, P){
+  return `<h1>Kalite Yönetim Sistemi</h1><p class="lede">Kalite dokümanları, form şablonları ve proje kalite dosyası. Bu sayfalar salt okunurdur.</p>
+  <div class="panel"><h3>Proje</h3><a href="#/kalite/proje/${P.id}"><b>${esc(P.name)}</b></a> <code class="small">${esc(P.code)}</code><div class="small">${esc(P.short || '')}</div></div>
+  <h2>Süreçler</h2><div class="cards">${K.M.filter(m => m.items.length).map(m => `<a class="card" href="#/kalite/m/${esc(m.id)}"><div class="m">Süreç ${m._no} · Sorumlu: ${esc(m.owner)}</div><div class="t">${esc(m.title)}</div><div class="m">${m.items.length} belge</div></a>`).join('')}</div>`;
+}
+function extProject(K, P){
+  const facts = [['Proje kodu', P.code], ['Tür', KYS_PKIND[P.kind]], ['Müşteri / kurum', P.customer], ['Proje yöneticisi', P.manager], ['Kalite sorumlusu', P.quality_lead], ['Süre', kRange(P)], ['Durum', KYS_PST[P.status]]].filter(r => r[1]).concat(P.facts || []);
+  const chain = K.PT.chain.map(([t, c]) => [t, c.filter(x => K.BY[x])]).filter(x => x[1].length), inC = new Set(chain.flatMap(c => c[1])), rest = K.ITEMS.filter(i => i.pk === P.code && !inC.has(i.code));
+  return `<h1>${esc(P.name)}</h1><p class="lede">${esc(P.summary || P.short || '')}</p>
+  <div class="grid g2"><div class="panel"><h3>Proje kimliği</h3><div class="tablewrap" style="border:0"><table>${facts.map(([k, v]) => `<tr><td class="sub" style="width:40%">${esc(k)}</td><td>${kSafe(v)}</td></tr>`).join('')}</table></div></div>
+  <div class="panel"><h3>Projeye ait kalite dosyaları</h3><div class="flow" style="flex-direction:column;align-items:stretch">${chain.map(([t, c]) => `<span>${esc(t)}<br>${c.map(x => `<a href="${kHref(x, P)}">${esc(K.BY[x].no || x)}</a>`).join(' · ')}</span>`).join('')}</div></div></div>
+  ${(P.tests || []).length ? `<h2>Kabul ölçütleri ve testler</h2>${kTblRaw(['No', 'Ölçüt / test', 'Hedef / doğrulanan gereksinim'], P.tests)}` : ''}
+  <h2>Form kayıtları <span class="tcount">${K.R.length}</span></h2>${extRecs(K.R)}
+  ${rest.length ? `<h2>Projeye ait diğer dokümanlar (${rest.length})</h2><div class="cards">${rest.map(i => kCard(K, i, P)).join('')}</div>` : ''}`;
+}
+function viewExt(){
+  const K = S.ext; if (!K) return shell('', `<h1>Belgeler açılamadı</h1><p class="lede">${esc(S.extErr)}</p><p><button class="btn" id="extre">Yeniden dene</button></p>`), q('#extre').onclick = startExt;
+  const [h, qs] = location.hash.replace(/^#\/?/, '').split('?'), [p, sub, arg, arg2] = h.split('/').map(x => { try { return decodeURIComponent(x); } catch { return x; } }), P = K.P[0];
+  const code = p !== 'kalite' ? '' : sub === 'i' ? arg : sub === 'proje' ? arg2 : '', it = K.BY[code], rec = it && K.R.find(r => r.code === code && r.id === +new URLSearchParams(qs || '').get('r'));
+  const html = p !== 'kalite' ? extHome(K, P) : sub === 'belgeler' ? kysDocs(K) : sub === 'm' ? kysModule(K, arg) : code ? kysItem(K, code, sub === 'proje' ? P : null) : sub === 'proje' ? extProject(K, P) : extHome(K, P);
+  const recs = it && it.kind === 'form' ? K.R.filter(r => r.code === code) : [];
+  shell(p !== 'kalite' || !sub ? 'kalite' : sub === 'proje' ? 'kalite/proje/' + P.id : sub === 'belgeler' ? 'kalite/belgeler' : '', `<div class="kys">${html}${recs.length ? `<div class="noprint"><h2>Doldurulmuş kayıtlar <span class="tcount">${recs.length}</span></h2>${extRecs(recs)}</div>` : ''}</div>`);
+  q('#kdq') && (q('#kdq').oninput = e => { kysQ = e.target.value.trim(); q('#kdtb').innerHTML = kysDocsRows(K); });
+  q('#kfm') && (q('#kfm').onclick = e => { const m = e.target.dataset.v; if (m) { kysMode = m; viewExt(); } });
+  const sheet = q('#ksheet'); if (!sheet) return;
+  if (rec) { kysFill(sheet, rec.v || {}); const no = q('.krno', sheet); if (no) no.value = rec.record_no || ''; q('#kfm') && (q('#kfm').hidden = true); }
+  else qa('[data-auto]', sheet).forEach(x => { x.value = ''; });   // boş şablonda bugünün tarihi / kalite sorumlusu imza gibi görünmesin
+  qa('.kradd, .krdel, .kkarne', sheet).forEach(b => { const w = b.closest('p') || b; w.remove(); });
+  qa('input, select, textarea', sheet).forEach(x => { x.disabled = true; if (x.placeholder) x.placeholder = ''; });
+  kysRecalc(); kGrowAll();
 }
 function viewKysUpload(){
   let P = null;
