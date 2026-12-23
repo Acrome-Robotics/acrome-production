@@ -371,23 +371,24 @@ function shell(active, html){
   const todayHot = staffOnly() ? 0 : todayCount();
   const home = staffOnly() ? '#/calisma-plani' : '#/bugun';
   S._navAll = nav.flatMap(([g, , items]) => items.filter(n => n[0]).map(n => ({ k:n[0], t:String(n[1]).replace(/<[^>]+>/g, ''), g })));
+  const Y = yeni() ? yNav(nav, active) : null;
   const navF = (document.activeElement || {}).id === 'navq'; if (!navF) navQ = '';   // canlı tazelemede yazılan kaybolmasın
   $app.innerHTML = `<a class="skip" href="#main">İçeriğe geç</a><div class="topbar"><a class="brand homelink" href="${home}" style="padding:0" title="Ana sayfa">${logo()} Acrome</a><button class="btn sm" id="menu" aria-expanded="false">Menü</button></div>
-  <div class="shell${sideClosed() ? ' side-min' : ''}"><aside class="side" id="side"><button class="btn sm side-close" id="sideclose" type="button">Kapat ✕</button>
+  <div class="shell${Y ? ' ynew' : sideClosed() ? ' side-min' : ''}"><aside class="side" id="side"><button class="btn sm side-close" id="sideclose" type="button">Kapat ✕</button>
     <a class="brand homelink" href="${home}" title="Ana sayfa">${logo()}<div>Acrome<small>ERP App</small></div></a>
-    <button type="button" class="iconbtn sidetog" id="sidetog" aria-controls="side" aria-expanded="${!sideClosed()}" aria-label="Menüyü ${sideClosed() ? 'aç' : 'küçült'}" title="Menüyü ${sideClosed() ? 'aç' : 'küçült'}">${sideClosed() ? '»' : '«'}</button>
+    ${Y ? Y.rail + yAcc() : `<button type="button" class="iconbtn sidetog" id="sidetog" aria-controls="side" aria-expanded="${!sideClosed()}" aria-label="Menüyü ${sideClosed() ? 'aç' : 'küçült'}" title="Menüyü ${sideClosed() ? 'aç' : 'küçült'}">${sideClosed() ? '»' : '«'}</button>
     ${staffOnly() ? '' : `<div class="navq">${ICON.search}<input id="navq" type="search" value="${esc(navQ)}" placeholder="Menüde ara…" aria-label="Menüde ara" autocomplete="off"></div><button type="button" class="iconbtn navqb" id="navqb" aria-label="Menüde ara" title="Menüde ara">${ICON.search}</button>
     <div class="navnone" id="navnone" role="status" hidden>Menüde bulunamadı. <button type="button" class="linkbtn" id="navgs">Kayıtlarda ara</button></div>`}
     <nav class="nav">${staffOnly() ? '' : `<a href="#/bugun" class="ntop ${active==='bugun'?'on':''}" title="Bugün">${ICON.home}<span>Bugün</span><span class="count${todayHot?' hot':''}">${todayHot||''}</span></a>`}${nav.map(([g, ic, items]) => { const cur = items.some(n => (n[5] || n[0]) === active), closed = !cur && (navClosed().includes(g) || matchMedia('(max-width:820px)').matches), hot = items.reduce((a, n) => a + (n[3] === 'hot' ? (+n[2] || 0) : 0), 0);
       return `<div class="ngroup${cur ? ' cur' : ''}${closed ? ' closed' : ''}" data-g="${g}"><button class="nhead" type="button" aria-expanded="${!closed}" title="${g}">${ICON[ic]||''}<span>${g}</span>${closed && hot ? `<span class="gcount">${hot}</span>` : ''}${ICON.chev}</button><div class="nitems">${items.map(n => n[0] ? `<a href="#/${n[0]}" class="${active===(n[5]||n[0])?'on':''}${n[4]==='sub'?' sub2':''}">${n[1]}<span class="count${n[3]==='hot'&&n[2]?' hot':''}">${n[2]||''}</span></a>` : `<span class="nsoon">${n[1]}</span>`).join('')}</div></div>`; }).join('')}</nav>
-    <div class="me"><b>${esc(S.profile.full_name || S.profile.email)}</b>${esc(roleLabel(S.profile))} · <button class="linkbtn" id="lo">Çıkış</button>${realAdmin() ? ` · <a href="#/rol-onizleme">Rol önizleme</a>` : ''}<div class="prefs">${themeSwitch()}</div></div>
-  </aside><main class="main" id="main">${sbarHtml()}${NAV_DEPTH > 0 && active !== 'bugun' && !(staffOnly() && active === 'calisma-plani') && !/^\s*<p><a href="#\/[^"]*">←/.test(html) ? '<button type="button" class="backbtn" id="gback" title="Bir önceki sayfaya dön (Alt + ←)">← Geri</button>' : ''}${S.profile._preview ? `<div class="pvbar" role="status"><span>👁 <b>Rol önizleme:</b> ${esc(roleLabel(S.profile))}${myDeps().length ? ' · bölüm: ' + esc(myDeps().map(stgName).join(', ')) : ''}. Yalnız arayüz değişir; veri ve kayıtlar yönetici yetkinle yapılır.</span><span><a href="#/rol-onizleme">Değiştir</a> · <button class="linkbtn" id="pvexit">Önizlemeden çık</button></span></div>` : ''}${html}</main>${feedBox()}</div>`;
+    <div class="me"><b>${esc(S.profile.full_name || S.profile.email)}</b>${esc(roleLabel(S.profile))} · <button class="linkbtn" id="lo">Çıkış</button>${realAdmin() ? ` · <a href="#/rol-onizleme">Rol önizleme</a>` : ''}<div class="prefs">${themeSwitch()}${staffOnly() ? '' : '<button type="button" class="btn sm" data-yg="1">Yeni görünümü aç</button>'}</div></div>`}
+  </aside><main class="main" id="main">${sbarHtml()}${Y ? Y.tabs : ''}${NAV_DEPTH > 0 && active !== 'bugun' && !(staffOnly() && active === 'calisma-plani') && !/^\s*<p><a href="#\/[^"]*">←/.test(html) ? '<button type="button" class="backbtn" id="gback" title="Bir önceki sayfaya dön (Alt + ←)">← Geri</button>' : ''}${S.profile._preview ? `<div class="pvbar" role="status"><span>👁 <b>Rol önizleme:</b> ${esc(roleLabel(S.profile))}${myDeps().length ? ' · bölüm: ' + esc(myDeps().map(stgName).join(', ')) : ''}. Yalnız arayüz değişir; veri ve kayıtlar yönetici yetkinle yapılır.</span><span><a href="#/rol-onizleme">Değiştir</a> · <button class="linkbtn" id="pvexit">Önizlemeden çık</button></span></div>` : ''}${html}</main>${feedBox()}</div>`;
   q('#lo').onclick = () => sb.auth.signOut();
   q('#gback') && (q('#gback').onclick = goBack);
   q('#pvexit') && (q('#pvexit').onclick = () => { try { localStorage.removeItem(PV_KEY); } catch {} location.hash = '#/kullanicilar'; location.reload(); });
   const sh = q('.shell'), st = q('#sidetog');
-  const sideSet = c => { sh.classList.toggle('side-min', c); st.setAttribute('aria-expanded', String(!c)); st.title = 'Menüyü ' + (c ? 'aç' : 'küçült'); st.setAttribute('aria-label', st.title); st.textContent = c ? '»' : '«'; savePref('side_closed', c); };
-  st.onclick = () => sideSet(!sh.classList.contains('side-min'));
+  const sideSet = c => { if (!st) return; sh.classList.toggle('side-min', c); st.setAttribute('aria-expanded', String(!c)); st.title = 'Menüyü ' + (c ? 'aç' : 'küçült'); st.setAttribute('aria-label', st.title); st.textContent = c ? '»' : '«'; savePref('side_closed', c); };
+  if (st) st.onclick = () => sideSet(!sh.classList.contains('side-min'));
   navBind(navF, () => sideSet(false));
   qa('.nhead').forEach(h => h.onclick = () => { if (navQ) return; const g = h.parentNode, k = g.dataset.g, set = new Set(navClosed());
     if (sh.classList.contains('side-min') && matchMedia('(min-width:821px)').matches) { sideSet(false); if (!g.classList.contains('closed')) return; }   // ikon şeridinde grup ikonu menüyü açar
@@ -645,7 +646,7 @@ const MY_V = ((document.querySelector('script[src*="app.js?v="]') || {}).src || 
 document.addEventListener('input', e => { const t = e.target;
   if (t.closest && t.closest('#main') && !filterEl(t)) S._dirty = true; }, true);
 const filterEl = t => t.type === 'search' || !!(t.closest && (t.closest('.toolbar') || t.closest('.sbar')));   // süzgeç / arama kutusu yazılmış veri sayılmaz
-const pageBusy = () => { const a = document.activeElement; return !!(S._dirty || document.querySelector('.dlg-ov') || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !filterEl(a))); };
+const pageBusy = () => { const a = document.activeElement; return !!(S._dirty || document.querySelector('.dlg-ov,.hpeek') || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !filterEl(a))); };
 function upBar(msg, act){
   let b = document.getElementById('upbar'); if (!b) { b = document.createElement('div'); b.id = 'upbar'; b.className = 'upbar noprint'; b.setAttribute('role', 'status'); document.body.appendChild(b); }
   b.innerHTML = `<span>${msg}</span><button type="button" class="btn sm primary">Yenile</button><button type="button" class="iconbtn" aria-label="Kapat" title="Kapat">×</button>`;
@@ -687,7 +688,7 @@ let feedRz; addEventListener('resize', () => { clearTimeout(feedRz); feedRz = se
 function route(){
   S.planRows = null; S.dealProj = null;   // Sipariş rolünün plan önbelleği ve kalite projesi bağı her sayfa yüklemesinde yenilenir
   const [p, a] = location.hash.replace(/^#\/?/,'').split('?')[0].split('/');
-  window.scrollTo(0,0); if (typeof closeAttPop === 'function') closeAttPop(); if (typeof closeBell === 'function') closeBell();
+  window.scrollTo(0,0); if (typeof closeAttPop === 'function') closeAttPop(); if (typeof closeBell === 'function') closeBell(); closeHat();
   if (p === 'rol-onizleme' && realAdmin()) return viewRolePreview();
   if (extOnly()) return p === 'sifre' ? viewNewPassword() : viewExt();
   if (p === 'masraf') return a ? viewExpenseDetail(+a) : viewExpense();
@@ -881,7 +882,14 @@ async function setDelayReason(id, reason){
   if (error) return toast(dbErr(error), true);
   d.delay_reason = reason; toast('Gecikme nedeni kaydedildi'); viewToday();
 }
+function bindDelay(){
+  qa('.tact [data-delay]').forEach(b => b.onclick = async e => { e.preventDefault(); const w = b.closest('.tact'), id = +w.dataset.d; let t = b.dataset.delay;
+    if (t === '*') { w.innerHTML = '<input type="text" maxlength="200" placeholder="Gecikme nedeni" aria-label="Gecikme nedeni"><button type="button" class="chip" data-ok="1">Kaydet</button>'; const i = q('input', w); i.focus();
+      q('[data-ok]', w).onclick = () => i.value.trim() && setDelayReason(id, i.value.trim()); i.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); i.value.trim() && setDelayReason(id, i.value.trim()); } }; return; }
+    setDelayReason(id, t); });
+}
 function viewToday(){
+  if (yOn('bugun')) return yToday();
   const secs = todaySections(), name = (S.profile.full_name || S.profile.email || '').split(' ')[0];
   const h = new Date().getHours(), hi = h < 12 ? 'Günaydın' : h < 18 ? 'İyi günler' : 'İyi akşamlar';
   const dstr = new Date().toLocaleDateString('tr-TR', { weekday:'long', day:'numeric', month:'long' });
@@ -912,10 +920,7 @@ function viewToday(){
     ${more.length ? `<div class="tclear"><span>Diğer kutular: ${more.map(x => `<a href="${x.link}">${x.title} (${x.count ?? x.rows.length})</a>`).join(' · ')}</span></div>` : ''}
     ${secs.some(x => !x.rows.length) ? `<div class="tclear">${secs.filter(x => !x.rows.length).map(x => `<span>✓ ${x.empty}</span>`).join('')}</div>` : ''}`);
   bindBell();
-  qa('.tact [data-delay]').forEach(b => b.onclick = async e => { e.preventDefault(); const w = b.closest('.tact'), id = +w.dataset.d; let t = b.dataset.delay;
-    if (t === '*') { w.innerHTML = '<input type="text" maxlength="200" placeholder="Gecikme nedeni" aria-label="Gecikme nedeni"><button type="button" class="chip" data-ok="1">Kaydet</button>'; const i = q('input', w); i.focus();
-      q('[data-ok]', w).onclick = () => i.value.trim() && setDelayReason(id, i.value.trim()); i.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); i.value.trim() && setDelayReason(id, i.value.trim()); } }; return; }
-    setDelayReason(id, t); });
+  bindDelay();
   // mevcut ekrandaki düzeni oku ve kaydet
   const current = () => qa('.tcols .tcol').map(c => qa('.tday[data-sec]', c).map(p => p.dataset.sec));
   const persist = async (re = true) => { await savePref(TL_KEY, { cols: current(), min: [...minSet] }); if (re) viewToday(); };
@@ -1104,6 +1109,8 @@ const prodCostCell = (m, id) => { if (m === undefined) return '<span class="sub"
   const c = m[id]; if (!c) return '<span class="sub">talep yok</span>';
   return `<a href="#/alimlar?siparis=${id}" title="Bu siparişe bağlı ${c.n} alım talebi">${c.done + c.open ? fmtUSD(c.done + c.open) : '—'}</a>${c.done && c.open ? `<div class="sub">alındı ${fmtUSD(c.done)} · bekleyen ${fmtUSD(c.open)}</div>` : c.open ? '<div class="sub">tamamı bekliyor</div>' : ''}${c.miss ? `<div class="sub">${c.miss} talebin tutarı / kuru yok</div>` : ''}`; };
 function viewList(tab){
+  if (tab === 'waiting' && yOn('kayitlar/waiting')) return yWait();
+  if (tab === 'pipeline' && yOn('kayitlar/pipeline')) return yPipe();
   const T = today();
   let PC;
   // sekmeler bölüme göre: Üretim'den girilen sayfada satış sekmeleri yok (sol menüde bölüm değişmesin)
@@ -1561,18 +1568,256 @@ function stagePanel(d){
     ${d.status === 'production' && !STG.some(([k]) => canStg(k)) ? '<p class="note">Aşamaları her bölüm kendisi günceller; sizin rolünüzde aşama güncelleme yetkisi yok.</p>' : ''}
     <details class="mt" id="stgh"><summary>Aşama geçmişi</summary><div class="sub" id="stghb">Yükleniyor…</div></details></section>`;
 }
-function bindStagePanel(d){
+function bindStagePanel(d, after){
   const p = q('#stgp'); if (!p) return;
-  bindStgActions(p, d, () => viewDetail(d.id));
+  bindStgActions(p, d, after || (() => viewDetail(d.id)));
   q('#stgh').addEventListener('toggle', async e => { if (!e.target.open || e.target.dataset.l) return; e.target.dataset.l = 1;
     const { data } = await sb.from('deal_stage_events').select('*').eq('deal_id', d.id).order('at', { ascending:false }).limit(50);
     q('#stghb').innerHTML = (data || []).length ? `<ul class="stgev">${data.map(x => `<li><span class="sub">${ago2(x.at)}</span> <b>${esc(x.actor_name || '')}</b> · ${esc(stgName(x.stage))}: ${esc(STG_ST[x.old_status] || x.old_status || '')} → <b>${esc(STG_ST[x.new_status] || x.new_status)}</b>${x.note ? ` · <i>${esc(x.note)}</i>` : ''}</li>`).join('')}</ul>` : 'Henüz değişiklik yok.'; });
+}
+
+// Üretim hattı: her satır bir sipariş, her durak bir aşama. Aşamalar aynı anda sürebildiği için her durak kendi durumunu gösterir.
+const hatState = { f:'' };
+let hatMat;   // siparişe bağlı alımlar: undefined yükleniyor, null okunamadı, { sipariş id: [alım] }
+const boardView = () => { const v = (S.prefs || {}).board_view; return ['takvim', 'pano'].includes(v) ? v : 'hat'; };
+const boardTabs = () => `<div class="seg" role="group" aria-label="Görünüm">${[['hat', 'Hat'], ['takvim', 'Takvim'], ['pano', 'Pano']].map(([k, l]) => `<button type="button" data-bv="${k}" class="${boardView() === k ? 'on' : ''}" aria-pressed="${boardView() === k}">${l}</button>`).join('')}</div>`;
+const boardDeps = () => myDeps().length ? `<div class="seg"><button type="button" data-bm="0" class="${boardState.mine ? '' : 'on'}">Tüm aşamalar</button><button type="button" data-bm="1" class="${boardState.mine ? 'on' : ''}">Benim bölümüm (${myDeps().map(stgName).join(', ')})</button></div>` : '';
+function boardBind(){
+  qa('[data-bv]').forEach(b => b.onclick = () => { savePref('board_view', b.dataset.bv); viewBoard(); });
+  qa('[data-bm]').forEach(b => b.onclick = () => { boardState.mine = b.dataset.bm === '1'; viewBoard(); });
+}
+const hatDue = d => d.planned_ship_date || d.requested_ship_date;
+const hatSort = (a, b) => (hatDue(a) || '9999').localeCompare(hatDue(b) || '9999');
+// sipariş bu aşamada iş bekliyor: çalışılıyor ya da sıradaki ilk aşama
+const hatAt = (d, k) => stOf(d.id, k).status === 'devam' || (curStage(d.id) || [])[0] === k;
+const hatCls = (d, k) => { const s = stOf(d.id, k).status; return s === 'bekliyor' && d.status === 'production' && hatAt(d, k) ? 'sira' : s; };
+const hatLine = d => { const late = d.status === 'production' && hatDue(d) && hatDue(d) < today(), nm = c => c === 'sira' ? 'Sırada' : STG_ST[c];
+  return `<span class="hline${late ? ' late' : ''}" role="img" aria-label="${STG.map(([k, n]) => `${n}: ${nm(hatCls(d, k))}`).join(', ')}">${STG.map(([k, n], i) => { const c = hatCls(d, k);
+    return `<i class="${i && stgDone(stOf(d.id, STG[i - 1][0])) ? 'p' : ''}" title="${n}: ${nm(c)}"><b class="hs-${c}">${c === 'bitti' ? '✓' : ''}</b></i>`; }).join('')}</span>`; };
+const hatItems = d => Object.entries(d.items || {}).map(([c, n]) => `${fmtN(n)}× ${prodName(c)}`).join(', ') || d.description || '';
+const hatShip = d => { const v = hatDue(d), T = today(); if (!v) return '<span class="amber-txt">Tarih yok</span>'; const n = days(T, v);
+  return `${n < 0 ? `<span class="late-txt">${-n} gün gecikti</span>` : n === 0 ? '<span class="amber-txt">Bugün</span>' : n <= 7 ? `<span class="amber-txt">${n} gün kaldı</span>` : `${n} gün kaldı`}<span class="sub">${d.planned_ship_date ? 'Plan' : 'İstenen'} ${fmtD(v)}</span>`; };
+const matOpen = d => ((hatMat || {})[d.id] || []).filter(p => PUR_OPEN.includes(p.status));
+const matLate = p => p.status === 'siparis_verildi' && p.expected_at && p.expected_at < today();
+const hatMatTxt = d => { if (hatMat === undefined) return '<span class="sub">…</span>'; if (hatMat === null) return '<span class="sub">Okunamadı</span>';
+  const o = matOpen(d), l = o.filter(matLate).length; return !(hatMat[d.id] || []).length ? '<span class="sub">Bağlı talep yok</span>' : l ? `<span class="late-txt">${l} parçanın termini geçti</span>` : o.length ? `<span class="amber-txt">${o.length} parça bekleniyor</span>` : '<span class="green-txt">Malzeme geldi</span>'; };
+async function loadHatMat(ids){
+  if (!ids.length) return {};
+  const { data, error } = await sb.from('purchase_deals').select('deal_id,purchases(id,item_name,status,qty,expected_at)').in('deal_id', ids);
+  if (error) return null;
+  const m = {}; (data || []).forEach(x => { if (x.purchases && x.purchases.status !== 'reddedildi') (m[x.deal_id] ||= []).push(x.purchases); }); return m;
+}
+function viewHat(){
+  const T = today(), deps = myDeps(), mine = boardState.mine && deps.length, prod = S.deals.filter(d => d.status === 'production').sort(hatSort), wait = S.deals.filter(d => d.status === 'waiting').sort(hatSort);
+  shell('uretim-pano', `<div class="pagehead"><div><h1>Üretim panosu</h1><p class="lede">Her satır bir sipariş, her durak bir aşama. Satıra basınca ayrıntı ve aşama düğmeleri sağda açılır.</p></div></div>
+    <div class="toolbar noprint">${boardTabs()}${boardDeps()}<div class="seg" id="hatf"></div></div><div id="hat"></div>
+    <div class="hleg"><span><b class="hs-bitti">✓</b>Bitti</span><span><b class="hs-devam"></b>Devam ediyor</span><span><b class="hs-sira"></b>Sırada, başlanmadı</span><span><b class="hs-gerekmiyor"></b>Gerekmiyor</span></div>`);
+  const box = q('#hat');
+  const row = d => `<button type="button" class="hrow" data-h="${d.id}"><span class="hname"><b>${esc(custName(d))}</b><span class="sub"><span class="mono">${esc(refNo(d))}</span> · ${esc(hatItems(d))}</span></span>${hatLine(d)}<span class="hship">${hatShip(d)}</span><span class="hmat">${hatMatTxt(d)}${d.status === 'production' && stgWait(d) ? `<span class="sub">${esc((curStage(d.id) || [])[2] || '')}: ${stgWait(d)} gündür</span>` : ''}</span></button>`;
+  const draw = () => {
+    const base = prod.filter(d => !mine || deps.some(k => hatAt(d, k))), f = d => !hatState.f || (hatState.f === 'late' ? hatDue(d) && hatDue(d) < T : matOpen(d).length > 0);
+    const A = base.filter(f), B = mine ? [] : wait.filter(f), nM = hatMat ? [...base, ...(mine ? [] : wait)].filter(d => matOpen(d).length).length : '';
+    q('#hatf').innerHTML = [['', 'Hepsi'], ['late', `Geciken ${base.concat(mine ? [] : wait).filter(d => hatDue(d) && hatDue(d) < T).length}`], ['mat', `Malzeme bekleyen ${nM}`]].map(([k, l]) => `<button type="button" data-hf="${k}" class="${hatState.f === k ? 'on' : ''}" aria-pressed="${hatState.f === k}">${l}</button>`).join('');
+    box.innerHTML = `<div class="hat"><div class="hrow hd"><span>Sipariş</span><span class="hhead">${STG.map(([k, n, sn]) => { const c = prod.filter(d => hatAt(d, k)).length; return `<span class="${c ? '' : 'z'}${deps.includes(k) ? ' mine' : ''}" title="${n}: ${c} siparişte çalışılıyor ya da sırada"><b>${c}</b>${sn}</span>`; }).join('')}</span><span>Sevk</span><span>Malzeme</span></div>
+      ${A.map(row).join('')}${B.length ? `<div class="hgrp">Üretime alınmayı bekleyen ${B.length} sipariş</div>${B.map(row).join('')}` : ''}${A.length + B.length ? '' : '<p class="tok">Bu süzgece uyan sipariş yok.</p>'}</div>`;
+    qa('[data-hf]').forEach(b => b.onclick = () => { hatState.f = b.dataset.hf; draw(); q(`[data-hf="${hatState.f}"]`).focus(); });
+    qa('[data-h]', box).forEach(b => b.onclick = () => openHat(+b.dataset.h));
+  };
+  boardBind(); draw();
+  loadHatMat([...prod, ...wait].map(d => d.id)).then(m => { hatMat = m && Object.fromEntries([...prod, ...wait].map(d => [d.id, m[d.id] || []])); if (q('#hat') !== box) return; const a = document.activeElement, h = a && a.dataset && a.dataset.h; draw(); if (h) q(`[data-h="${h}"]`)?.focus(); const p = q('.hpeek'); if (p) fillHat(+p.dataset.id); });
+}
+// sağdan açılan sipariş paneli; sayfa değişince route() kapatır
+let hatKey, hatAfter = null;   // hatAfter: panelde aşama değişince arkadaki sayfayı yeniden çizen işlev
+function closeHat(){
+  const o = q('.hpeek-ov'); if (!o) return; const id = q('.hpeek').dataset.id; o.remove(); document.removeEventListener('keydown', hatKey); document.body.classList.remove('hlock'); q(`#main [data-h="${id}"],#main [data-yo="${id}"]`)?.focus();
+}
+function openHat(id, after){
+  closeHat(); hatAfter = after || viewBoard; const o = document.createElement('div'); o.className = 'hpeek-ov noprint'; o.innerHTML = `<aside class="hpeek" role="dialog" aria-modal="true" aria-labelledby="hpt" data-id="${id}"></aside>`;
+  document.body.appendChild(o); document.body.classList.add('hlock'); o.onclick = e => { if (e.target === o) closeHat(); };
+  hatKey = e => { if (q('.dlg-ov')) return;   // üstte Gönderildi penceresi açık
+    if (e.key === 'Escape') return closeHat();
+    if (e.key === 'Tab') { const L = qa('.hpeek a,.hpeek button,.hpeek input,.hpeek summary').filter(x => x.offsetParent && !x.disabled), a = L[0], z = L[L.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } } };
+  document.addEventListener('keydown', hatKey); fillHat(id); q('.hpeek [data-hx]').focus();
+  if (!hatMat || !(id in hatMat)) loadHatMat([id]).then(m => { hatMat = m && { ...(hatMat || {}), [id]:m[id] || [] }; fillHat(id); });
+}
+function hatWhy(d){
+  if (d.status === 'waiting') return ['Üretime alınmayı bekliyor', canPay() && (S.payments || []).some(p => p.deal_id === d.id && !p.received_at) ? 'Gelmemiş ödemesi var.' : 'Üretime alma, sipariş sayfasından yapılır.'];
+  const on = STG.filter(([k]) => stOf(d.id, k).status === 'devam').map(s => s[1]), c = curStage(d.id), o = matOpen(d), l = o.filter(matLate)[0], n = c && stOf(d.id, c[0]).note;
+  return [on.length ? on.join(' ve ') + ' devam ediyor' : c ? c[1] + ' sırada' : 'Aşamalar tamamlandı', l ? `${l.item_name} bekleniyor, termini ${days(l.expected_at, today())} gün önce geçti.` : d.delay_reason || n || (o.length ? `${o.length} parçanın alımı sürüyor.` : 'Bağlı açık alım görünmüyor.')];
+}
+function fillHat(id){
+  const p = q('.hpeek'), d = S.deals.find(x => x.id === id); if (!p) return; if (!d) return closeHat();
+  if (p.contains(document.activeElement) && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;   // not yazılıyor
+  const had = p.contains(document.activeElement), [t, w] = hatWhy(d), late = d.status === 'production' && hatDue(d) && hatDue(d) < today(), M = (hatMat || {})[id] || [], pay = canPay() ? (S.payments || []).filter(x => x.deal_id === id).sort((a, b) => a.seq - b.seq) : [], T = today(), li = (a, b) => `<div class="hli"><span>${a}</span><span>${b}</span></div>`;
+  p.innerHTML = `<button type="button" class="btn sm hx" data-hx>Kapat</button><h2 id="hpt">${esc(custName(d))}</h2><p class="sub"><span class="mono">${esc(refNo(d))}</span> · ${esc(hatItems(d))}</p>
+    ${hatLine(d)}<div class="hlabs">${STG.map(s => `<span>${s[2]}</span>`).join('')}</div>
+    <div class="hsay${late || M.some(matLate) ? ' x' : ''}"><b>${esc(t)}</b>${esc(w)}</div>
+    <p class="hgo"><a class="btn" href="#/kayit/${id}">Siparişin tamamını aç</a></p>
+    ${stagePanel(d)}
+    <h3>Malzeme</h3>${hatMat === undefined ? '<p class="sub">Yükleniyor…</p>' : M.length ? M.map(x => li(`<a href="#/alimlar/${x.id}">${esc(x.item_name)}</a>${x.qty ? ` <span class="sub">${fmtN(x.qty)} adet</span>` : ''}`, matLate(x) ? `<span class="late-txt">${days(x.expected_at, T)} gün gecikti</span>` : x.status === 'alindi' ? '<span class="green-txt">Geldi</span>' : esc(PUR_ST[x.status] || x.status) + (x.status === 'siparis_verildi' && x.expected_at ? ', ' + fmtD(x.expected_at) : ''))).join('') : '<p class="sub">Bu siparişe bağlı alım talebi yok.</p>'}
+    <h3>Tarihler</h3>${li('Sipariş', fmtD(d.order_date))}${li('Müşterinin istediği', fmtD(d.requested_ship_date))}${li('Planlanan sevk', d.planned_ship_date ? fmtD(d.planned_ship_date) : '<span class="amber-txt">Girilmemiş</span>')}
+    ${pay.length ? `<h3>Ödeme</h3>${pay.map(x => { const a = payAmt(x, d.amount_usd); return li(`${esc(x.note || 'Ödeme')} <span class="sub">${fmtD(x.due_date)}</span>`, `${a != null ? fmtUSD(a) : '—'} ${x.received_at ? '<span class="green-txt">Geldi</span>' : x.due_date && x.due_date < T ? '<span class="late-txt">Vadesi geçti</span>' : '<span class="sub">Bekleniyor</span>'}`); }).join('')}` : ''}`;
+  q('[data-hx]', p).onclick = closeHat; if (had) q('[data-hx]', p).focus({ preventScroll:true });
+  bindStagePanel(d, async () => { await hatAfter(); if (d.status !== 'production') return closeHat(); const y = p.scrollTop; document.activeElement?.blur?.(); fillHat(id); p.scrollTop = y; q('.hpeek [data-hx]')?.focus({ preventScroll:true }); });
+}
+
+// ---------------------------------------------------------------- YENİ GÖRÜNÜM
+// Eski görünümün yanında durur: aynı veriyi okur, kayıtları mevcut sayfalar ve işlevlerle yazar (kendi yazma yolu yok).
+// Kişi istediği an geri döner; seçim user_prefs 'yeni_gorunum' (false = eski), sayfa başına Görsel / Tablo seçimi 'yeni_tablo'.
+const yeni = () => !!S.profile && !staffOnly() && !extOnly() && (S.prefs || {}).yeni_gorunum !== false;
+const Y_PAGES = ['bugun', 'kayitlar/waiting', 'kayitlar/pipeline', 'support', 'rma', 'uygunsuzluk', 'bom', 'mekanik-stok', 'elektronik-stok'];
+const yTablo = k => !!((S.prefs || {}).yeni_tablo || {})[k];
+const yOn = k => yeni() && !yTablo(k);
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-yg],[data-yt]');
+  if (!b) { const o = q('.y-acc[open]'); if (o && !o.contains(e.target)) o.open = false; return; }
+  if (S._dirty) return toast('Bu sayfada kaydedilmemiş yazı var. Önce kaydedin ya da vazgeçin.', true);
+  if (b.dataset.yg) { const on = b.dataset.yg === '1'; savePref('yeni_gorunum', on); toast(on ? 'Yeni görünüm açıldı' : 'Eski görünüme dönüldü'); }
+  else { const [k, v] = b.dataset.yt.split(':'); savePref('yeni_tablo', { ...((S.prefs || {}).yeni_tablo || {}), [k]:v === '1' }); }
+  route(); });
+// menü: raporlar kendi bölümünde, 'Veri' Ayarlar olur; "Yeni …" sayfaları sekme değil sağda düğme
+const Y_MOVE = { rapor:'Satış', gonderim:'Üretim', 'tahsilat-rapor':'Satış', 'rma-rapor':'Support', 'support-rapor':'Support', 'alim-rapor':'Alımlar', stajyerler:'Ekip' };
+function yNav(nav, active){
+  const G = nav.filter(g => g[0] !== 'Rapor').map(([g, ic, items]) => [g === 'Veri' ? 'Ayarlar' : g, g === 'Veri' ? 'gear' : g === 'Üretim' ? 'report' : ic, items.filter(n => n[0] && n[4] !== 'sub')]);
+  (nav.find(g => g[0] === 'Rapor') || [0, 0, []])[2].forEach(n => { const t = G.find(g => g[0] === Y_MOVE[n[0]]) || G[G.length - 1]; t[2].push(n); });
+  const on = n => (n[5] || n[0]) === active || (n[0] === 'bom' && /^bom/.test(active)), cur = G.find(g => g[2].some(on));
+  const isNew = n => /(^|-)yeni$/.test(n[0]), hot = items => items.reduce((a, n) => a + (n[3] === 'hot' ? +n[2] || 0 : 0), 0);
+  const link = (h, ic, t, o, c) => `<a href="#/${h}" class="${o ? 'on' : ''}"${o ? ' aria-current="page"' : ''}>${ic}<span>${t}</span>${c ? `<span class="count hot" aria-label="${c} iş dikkat istiyor">${c > 99 ? '99+' : c}</span>` : ''}</a>`;
+  const rail = `<nav class="y-rail" aria-label="Bölümler">${link('bugun', ICON.home, 'Bugün', active === 'bugun', todayCount())}${G.map(g => link(g[2].find(n => !isNew(n))[0], ICON[g[1]] || '', g[0], g === cur, hot(g[2]))).join('')}</nav>`;
+  const h = location.hash.replace(/^#\/?/, '').split('?')[0] || 'bugun', sw = Y_PAGES.includes(active) && h === active ? `<div class="seg y-sw" role="group" aria-label="Sayfa biçimi">${[['0', 'Görsel'], ['1', active === 'bugun' ? 'Kutular' : 'Tablo']].map(([v, l]) => `<button type="button" data-yt="${active}:${v}" class="${yTablo(active) === (v === '1') ? 'on' : ''}" aria-pressed="${yTablo(active) === (v === '1')}">${l}</button>`).join('')}</div>` : '';
+  const tabs = cur || sw ? `<div class="y-tabs noprint">${cur ? `<nav aria-label="${cur[0]} sayfaları">${cur[2].filter(n => !isNew(n)).map(n => `<a href="#/${n[0]}" class="${on(n) ? 'on' : ''}"${on(n) ? ' aria-current="page"' : ''}>${n[1]}${n[2] ? ` <span class="count${n[3] === 'hot' ? ' hot' : ''}">${n[2]}</span>` : ''}</a>`).join('')}</nav>` : '<span></span>'}${sw}${cur ? cur[2].filter(isNew).map(n => `<a class="btn sm" href="#/${n[0]}">+ ${n[1]}</a>`).join('') : ''}</div>` : '';
+  return { rail, tabs };
+}
+const yAcc = () => `<details class="y-acc"><summary><span class="y-ini" aria-hidden="true">${esc((S.profile.full_name || S.profile.email || '?').split(' ').map(x => x[0]).slice(0, 2).join('').toLocaleUpperCase('tr'))}</span>Hesap</summary><div class="y-accb"><b>${esc(S.profile.full_name || S.profile.email)}</b><span class="sub">${esc(roleLabel(S.profile))}</span>${themeSwitch()}<button type="button" class="btn sm" data-yg="0">Eski görünüme dön</button>${realAdmin() ? '<a href="#/rol-onizleme">Rol önizleme</a>' : ''}<button class="linkbtn" id="lo">Çıkış</button></div></details>`;
+
+// ortak parçalar
+const yHead = (t, p, r = '') => `<div class="pagehead"><div><h1>${t}</h1><p class="lede">${p}</p></div>${r}</div>`;
+const yStats = L => `<div class="y-sum">${L.map(([n, t, x]) => `<div><b class="${x ? 'late-txt' : ''}">${n}</b>${t}</div>`).join('')}</div>`;
+// yatay çubuk: w dolu kısım %, mark kesikli sınır %, txt değer
+const yBar = (w, txt, x, mark, tip) => `<span class="y-lvl${x ? ' x' : ''}"${tip ? ` title="${esc(tip)}"` : ''}><i style="width:${w}%"></i>${mark != null ? `<u style="left:${mark}%"></u>` : ''}<em style="left:${mark != null && mark > w ? mark : w}%">${txt}</em></span>`;
+const yLineOf = (L, cur, x) => `<span class="hline${x ? ' late' : ''}" style="--n:${L.length}" role="img" aria-label="${L.map((l, i) => `${l}: ${i < cur ? 'Bitti' : i === cur ? 'Şu an burada' : 'Bekliyor'}`).join(', ')}">${L.map((l, i) => { const c = i < cur ? 'bitti' : i === cur ? 'devam' : 'bekliyor'; return `<i class="${i && i <= cur ? 'p' : ''}" title="${l}"><b class="hs-${c}">${c === 'bitti' ? '✓' : ''}</b></i>`; }).join('')}</span>`;
+const yHd = (a, L, n, b, c) => `<div class="hrow hd"><span>${a}</span><span class="hhead" style="--n:${L.length}">${L.map((l, i) => `<span class="${n(i) ? '' : 'z'}"><b>${n(i)}</b>${l}</span>`).join('')}</span><span>${b}</span><span>${c}</span></div>`;
+const yFlow = L => `<div class="y-flow">${L.map(([n, t, s, h]) => `<a href="${h}"><b>${n}</b><span>${t}</span><span class="sub">${s || '&nbsp;'}</span></a>`).join('')}</div>`;
+const yWaitB = d => `<button type="button" class="${hatDue(d) < today() ? 'x' : d.status === 'waiting' ? 'w' : ''}" data-yo="${d.id}" title="${esc(custName(d))}\n${esc(hatItems(d))}\n${fmtD(hatDue(d))}" aria-label="${esc(refNo(d))} ${esc(custName(d))}, ${fmtD(hatDue(d))}">${esc(refNo(d).replace(/^.*?-(?=[^-]*\d)/, ''))}</button>`;
+const yPanelBind = after => qa('[data-yo]').forEach(b => b.onclick = () => openHat(+b.dataset.yo, after));
+
+// Bugün: eski sayfayla aynı işler (todaySections); acil olanlar üstte tek listede, yanında sevk haftaları
+let yOpen = null;
+function yToday(){
+  const secs = todaySections(), T = today(), name = (S.profile.full_name || S.profile.email || '').split(' ')[0], hotOf = x => x.alert ? (x.count ?? x.rows.filter(r => r.hot).length) : 0;
+  const L = secs.filter(x => x.rows.length && x.id).sort((a, b) => (hotOf(b) > 0) - (hotOf(a) > 0)), hotN = secs.reduce((n, x) => n + hotOf(x), 0) + (S.unread || 0);
+  const prod = S.deals.filter(d => d.status === 'production'), wait = S.deals.filter(d => d.status === 'waiting'), late = prod.filter(d => hatDue(d) && hatDue(d) < T), sent = S.deals.filter(d => d.status === 'shipped' && d.ship_date && d.ship_date >= addDays(T, -30));
+  const due = canPay() ? (S.payments || []).filter(p => !p.received_at && p.due_date && (S.deals.find(d => d.id === p.deal_id) || { is_internal:true }).is_internal !== true) : [], od = due.filter(p => p.due_date < T).length;
+  const w0 = addDays(T, -((new Date(T + 'T00:00:00').getDay() + 6) % 7)), all = [...prod, ...wait].filter(hatDue).sort(hatSort), lateAll = all.filter(d => hatDue(d) < T), W = [...Array(8)].map((_, i) => { const a = addDays(w0, i * 7), b = addDays(a, 7); return [a, all.filter(d => hatDue(d) >= T && hatDue(d) >= a && hatDue(d) < b)]; });
+  const sec = x => { const hot = hotOf(x), n = x.count ?? x.rows.length, R = [...x.rows].sort((a, b) => !!b.hot - !!a.hot); return `<details class="y-do${hot ? ' hot' : ''}" data-ys="${x.id}"${yOpen === x.id ? ' open' : ''}><summary><i></i><span><b>${x.title}</b></span><span class="tcount${hot ? ' hot' : ''}">${n}</span></summary>
+      ${x.foot ? `<p class="sub">${x.foot}</p>` : ''}<ul class="tlist">${R.slice(0, 6).map(r => `<li><a href="${r.href}"><span class="tm">${r.main}${r.sub ? `<span class="sub">${r.sub}</span>` : ''}</span><span class="tmeta">${r.meta}</span></a>${r.act || ''}</li>`).join('')}</ul><a class="tmore" href="${x.link}">${n > 6 ? `Tümünü aç (${n})` : 'Sayfayı aç'}</a></details>`; };
+  const hot = L.filter(hotOf), rest = L.filter(x => !hotOf(x)); if (yOpen === null) yOpen = (hot[0] || {}).id || '';
+  shell('bugun', yHead('Bugün', `${esc(name)} · ${new Date().toLocaleDateString('tr-TR', { weekday:'long', day:'numeric', month:'long' })} · ${hotN ? `<b class="late-txt">${hotN} iş dikkat istiyor</b>` : 'Acil bekleyen iş yok'}`, bellBtn()) + countBanner()
+    + yFlow([[S.deals.filter(d => d.status === 'pipeline').length, 'Açık fırsat', '', '#/kayitlar/pipeline'], [wait.length, 'Üretim sırasında', '', '#/kayitlar/waiting'], [prod.length, 'Üretimde', late.length ? `<span class="late-txt">${late.length} geciken</span>` : 'Geciken yok', '#/uretim-pano'], [sent.length, 'Son 30 günde giden', '', '#/kayitlar/shipped'], ...(canPay() ? [[due.length, 'Beklenen ödeme', od ? `<span class="late-txt">${od} vadesi geçti</span>` : '', '#/tahsilat']] : [])])
+    + `<div class="y-two"><section><h2>Önce bunlar</h2><div class="y-box">${hot.map(sec).join('') || '<p class="tok">✓ Acil bekleyen iş yok.</p>'}</div>${rest.length ? `<h2 class="mt">Diğer işler</h2><div class="y-box">${rest.map(sec).join('')}</div>` : ''}</section>
+      <section><h2>Önümüzdeki 8 haftanın sevkleri</h2><div class="y-box y-wk"><div class="l0">${lateAll.map(yWaitB).join('')}<span>Geciken</span></div>${W.map(([a, D], i) => `<div>${D.map(yWaitB).join('')}<span>${i ? new Date(a + 'T00:00:00').toLocaleDateString('tr-TR', { day:'numeric', month:'short' }) : 'Bu hafta'}</span></div>`).join('')}</div>
+      <div class="hleg"><span><b class="y-sq x"></b>Tarihi geçti</span><span><b class="y-sq"></b>Üretimde</span><span><b class="y-sq w"></b>Üretim sırasında</span><span>Her kutu bir sipariş, basınca açılır</span></div></section></div>`);
+  bindBell(); bindDelay(); yPanelBind(viewToday);
+  qa('[data-ys]').forEach(x => x.addEventListener('toggle', () => { if (x.open) yOpen = x.dataset.ys; else if (yOpen === x.dataset.ys) yOpen = ''; }));
+}
+
+// Takvim: Üretim panosunun üçüncü görünümü
+function viewHatCal(){
+  const T = today(), L = [...S.deals.filter(d => d.status === 'production').sort(hatSort), ...S.deals.filter(d => d.status === 'waiting').sort(hatSort)].filter(hatDue), st = d => d.order_date || d.lead_date || T;
+  const a = Math.max(-150, Math.min(-14, ...L.map(d => days(T, st(d))))), z = Math.min(240, Math.max(30, ...L.map(d => days(T, hatDue(d))))) + 8, X = n => Math.min(100, Math.max(0, (n - a) / (z - a) * 100)), M = [];
+  for (let d = new Date(addDays(T, a).slice(0, 8) + '01T00:00:00'); days(T, ymd(d)) < z; d.setMonth(d.getMonth() + 1)) { const n = days(T, ymd(d)); if (n >= a) M.push([X(n), d.toLocaleDateString('tr-TR', { month:'long' })]); }
+  const grid = M.map(m => `<u style="left:${m[0]}%"></u>`).join('') + `<s style="left:${X(0)}%"></s>`;
+  shell('uretim-pano', yHead('Üretim panosu', 'Sipariş tarihinden sevk tarihine kadar her sipariş. Koyu kısım biten aşamaların oranı.') + `<div class="toolbar noprint">${boardTabs()}</div>
+    <div class="y-box y-gan"><div><div class="y-gr hd"><span>Sipariş</span><span class="y-gt">${grid}${M.filter(m => Math.abs(m[0] - X(0)) > 6).map(m => `<em style="left:${m[0]}%">${m[1]}</em>`).join('')}<em class="now" style="left:${X(0)}%">Bugün</em></span></div>
+    ${L.map(d => { const s = X(days(T, st(d))), n = days(T, hatDue(d)), e = X(n), done = STG.filter(([k]) => stgDone(stOf(d.id, k))).length, r = d.requested_ship_date;
+      return `<button type="button" class="y-gr" data-yo="${d.id}" title="${esc(hatItems(d))}\nİstenen ${fmtD(r)}${d.planned_ship_date ? ' · Plan ' + fmtD(d.planned_ship_date) : ''}\n${done}/6 aşama bitti"><span class="hname"><b>${esc(custName(d))}</b><span class="sub mono">${esc(refNo(d))}</span></span><span class="y-gt">${grid}<i style="left:${s}%;width:${Math.max(1, e - s)}%"><i style="width:${done / 6 * 100}%"></i></i>${n < 0 ? `<i class="gx" style="left:${e}%;width:${X(0) - e}%"></i>` : ''}${r ? `<b style="left:${X(days(T, r))}%"></b>` : ''}</span></button>`; }).join('') || '<p class="tok">Tarihi olan sipariş yok.</p>'}</div></div>
+    <div class="hleg"><span><b class="y-sq"></b>Biten aşamalar</span><span><b class="y-sq w"></b>Kalan iş</span><span><b class="y-sq g"></b>Gecikme</span><span><b class="y-dia"></b>Müşterinin istediği tarih</span></div>`);
+  boardBind(); yPanelBind(viewBoard);
+}
+
+// BOM'a göre mevcut stokla kaç adet çıkar ve ilk hangi parça biter (hesap: bomBuildable)
+async function yBuild(){
+  const { data, error } = await sb.from('v_bom_lines').select('bom_id,name,item_name,qty_per,stock_qty,alt_group').range(0, 9999); if (error) return null;
+  const by = {}, M = {}; (data || []).forEach(l => (by[l.bom_id] ||= []).push(l));
+  Object.entries(by).forEach(([id, ls]) => { const c = l => Math.floor(+l.stock_qty / (+l.qty_per || 1)), alt = {}, A = []; ls.filter(l => l.stock_qty != null).forEach(l => { if (!l.alt_group) A.push(l); else if (!alt[l.alt_group] || c(l) > c(alt[l.alt_group])) alt[l.alt_group] = l; });
+    const w = [...A, ...Object.values(alt)].sort((x, y) => c(x) - c(y)), n = bomBuildable(ls); M[id] = { n, part:w[0] ? w[0].name || w[0].item_name || '' : '', lines:ls.length, zero:w.filter(l => c(l) <= 0).length }; });
+  return M;
+}
+const yBomOf = code => (S.boms || []).filter(b => b.kind === 'product' && b.product_code === code).sort((a, b) => (b.status === 'aktif') - (a.status === 'aktif'))[0];
+
+// Bekleyen siparişler: üretime alınabilir mi?
+async function yWait(){
+  const h = location.hash, L = S.deals.filter(d => d.status === 'waiting').sort(hatSort), [mat, B] = await Promise.all([loadHatMat(L.map(d => d.id)), yBuild(), loadStages(), loadStock()]); if (location.hash !== h) return; hatMat = mat;
+  const chk = d => { const pp = (S.payments || []).filter(p => p.deal_id === d.id).sort((a, b) => a.seq - b.seq)[0], M = mat && mat[d.id] || [], o = matOpen(d), miss = Object.entries(d.items || {}).map(([k, n]) => { const b = yBomOf(k), x = b && B && B[b.id]; return x && x.n != null ? x.n < n ? x.part : 0 : null; });
+    return [...(canPay() ? [['İlk ödeme', pp ? !!pp.received_at : null, pp ? pp.received_at ? 'Geldi' : `Bekleniyor, ${fmtD(pp.due_date)}` : 'Ödeme planı yok']] : []), ['Alımlar', mat === null ? null : M.length ? !o.length : null, mat === null ? 'Okunamadı' : M.length ? o.length ? `${o.length} parça bekleniyor` : 'Hepsi geldi' : 'Bağlı talep yok'],
+      ['Stok', miss.some(x => x) ? false : miss.length && miss.every(x => x === 0) ? true : null, miss.some(x => x) ? 'Eksik: ' + [...new Set(miss.filter(x => x))].join(', ') : miss.length && miss.every(x => x === 0) ? 'Yeterli' : 'BOM bilgisi eksik']]; };
+  const C = new Map(L.map(d => [d.id, chk(d)])), bad = L.filter(d => C.get(d.id).some(x => x[1] === false)), ok = L.filter(d => C.get(d.id).every(x => x[1]));
+  shell('kayitlar/waiting', yHead('Bekleyen siparişler', 'Üretime almadan önce bakılacaklar tek satırda.') + yStats([[L.length, 'Bekleyen sipariş'], [ok.length, 'Hazır görünen'], [bad.length, 'Eksiği olan'], [L.length - ok.length - bad.length, 'Bilgisi eksik']])
+    + `<div class="y-box">${L.map(d => `<div class="y-rd" style="--n:${C.get(d.id).length}"><button type="button" class="hname y-lnk" data-yo="${d.id}"><b>${esc(custName(d))}</b><span class="sub"><span class="mono">${esc(refNo(d))}</span> · ${esc(hatItems(d))}</span></button>${C.get(d.id).map(x => `<span class="y-ck"><b class="hs-${x[1] == null ? 'gerekmiyor' : x[1] ? 'bitti' : 'x'}">${x[1] ? '✓' : x[1] === false ? '!' : ''}</b><span><b>${x[0]}</b><span class="sub">${esc(x[2])}</span></span></span>`).join('')}<span class="hship">${hatShip(d)}</span>${can('sales', 'orders', 'admin') ? `<a class="btn sm" href="#/kayit/${d.id}">Üretime al…</a>` : `<a class="btn sm" href="#/kayit/${d.id}">Aç</a>`}</div>`).join('') || '<p class="tok">✓ Bekleyen sipariş yok.</p>'}</div>
+    <div class="hleg"><span><b class="hs-bitti">✓</b>Tamam</span><span><b class="hs-x">!</b>Eksik</span><span><b class="hs-gerekmiyor"></b>Bilgi yok</span><span>Stok, her siparişe ayrı bakar; ortak parçayı iki kez sayabilir.</span></div>`);
+  yPanelBind(() => viewList('waiting'));
+}
+// Açık fırsatlar: aşama sütunları, tutar çubuğu
+function yPipe(){
+  const T = today(), L = S.deals.filter(d => d.status === 'pipeline'), mx = Math.max(1, ...L.map(d => +d.amount_usd || 0)), sum = A => A.reduce((n, d) => n + (+d.amount_usd || 0), 0), old = L.filter(d => d.expected_po_date && d.expected_po_date < T), K = ['qualify', 'advance', 'closing'];
+  shell('kayitlar/pipeline', yHead('Açık fırsatlar', 'Kapanışa yaklaşan sağda. Çubuk, tutarın en büyük fırsata oranı.') + yStats([[fmtUSD(sum(L)), 'Toplam'], [fmtUSD(sum(L.filter(d => d.stage === 'closing'))), 'Kapanışta'], [old.length, 'Beklenen tarihi geçen', old.length], [L.filter(d => !d.expected_po_date).length, 'Beklenen tarihi boş']])
+    + `<div class="y-kan">${K.map(k => { const A = L.filter(d => d.stage === k || (k === 'qualify' && !K.includes(d.stage))).sort((a, b) => (a.expected_po_date || '9999').localeCompare(b.expected_po_date || '9999')); return `<section class="bcol"><header><h2>${STAGES[k].replace(/^\d · /, '')}</h2><span class="sub">${A.length} · ${fmtUSD(sum(A))}</span></header>${A.map(d => { const x = d.expected_po_date && d.expected_po_date < T; return `<a class="bcard${x ? ' late' : ''}" href="#/kayit/${d.id}"><span class="hname"><b>${esc(custName(d))}</b><span class="sub">${esc(hatItems(d))}</span></span><span class="y-amt"><i style="width:${(+d.amount_usd || 0) / mx * 100}%"></i></span><span class="y-2"><b>${fmtUSD(d.amount_usd)}</b>${x ? `<span class="late-txt">${days(d.expected_po_date, T)} gün geçti</span>` : d.expected_po_date ? fmtD(d.expected_po_date) : '<span class="amber-txt">Tarih yok</span>'}</span></a>`; }).join('') || '<p class="tok">Bu aşamada fırsat yok.</p>'}</section>`; }).join('')}</div>`);
+}
+// Support: sıra kimde, kaç gündür
+const ySup = { f:'support' };
+async function ySupport(){
+  const h = location.hash; if (!S.tickets) await loadSupport(); await people(); if (location.hash !== h) return;
+  const me = S.profile.id, A = (S.tickets || []).filter(t => ySup.f === 'all' || (ySup.f === 'me' ? t.assignee === me || (t.watchers || []).includes(me) : t.category === 'support')), w = t => Math.max(0, daysSince(t.status === 'customer' ? t.last_outbound_at || t.last_activity_at : t.last_inbound_at || t.opened_at) || 0), g = (...s) => A.filter(t => s.includes(t.status)).sort((a, b) => w(b) - w(a)), O = g('new', 'ours'), C = g('customer');
+  const row = t => { const n = w(t), lim = t.status === 'customer' ? 7 : 2, x = n >= lim; return `<a class="y-sr" href="#/support/${t.id}"><span class="hname"><b>${t.priority === 'high' ? '<span class="late-txt">Acil</span> ' : ''}${esc(t.subject)}</b><span class="sub"><span class="mono">${esc(tCode(t))}</span> · ${esc(t.organization || t.customer_name || 'Müşteri belirsiz')}${t.product ? ' · ' + esc(prodName(t.product)) : ''}</span></span>${yBar(Math.min(n, 14) / 14 * 78, n ? n + ' gün' : 'Bugün', x, lim / 14 * 78)}<span>${x ? `<span class="${t.status === 'customer' ? 'amber-txt' : 'late-txt'}">${t.status === 'customer' ? 'Takip maili zamanı' : 'Cevap gecikti'}</span>` : t.status === 'customer' ? 'Müşteriden bekleniyor' : t.status === 'new' ? 'Yeni' : 'Cevap yazılacak'}<span class="sub">${esc(personName(t.assignee) || 'Sorumlu seçilmedi')}</span></span></a>`; };
+  shell('support', yHead('Support', 'Cevap sırası kimde ve kaç gündür bekliyor. En uzun bekleyen üstte.') + `<div class="toolbar noprint"><div class="seg">${[['support', 'Teknik destek'], ['me', 'Bana atanan'], ['all', 'Bütün konular']].map(([k, l]) => `<button type="button" data-yf="${k}" class="${ySup.f === k ? 'on' : ''}" aria-pressed="${ySup.f === k}">${l}</button>`).join('')}</div></div>${S.supErr ? `<div class="empty">${esc(S.supErr)}</div>` : ''}
+    <div class="y-box"><div class="hgrp">Sıra bizde: ${O.length}</div>${O.map(row).join('') || '<p class="tok">✓ Cevap bekleyen konu yok.</p>'}<div class="hgrp">Müşteriden bekleniyor: ${C.length}</div>${C.map(row).join('') || '<p class="tok">Müşteride bekleyen konu yok.</p>'}</div>
+    <div class="hleg"><span><b class="y-dash"></b>Sınır: bizde 2 gün, müşteride 7 gün</span><span>Çubuk 14 günde dolar</span><span>Kapanan konular ve arama Tablo görünümünde</span></div>`);
+  qa('[data-yf]').forEach(b => b.onclick = () => { ySup.f = b.dataset.yf; ySupport(); });
+}
+// RMA: tamir adımları
+const Y_RMA = [['requested', 'Talep'], ['in_transit', 'Yolda'], ['received', 'Geldi'], ['diagnosis', 'Teşhis'], ['quote', 'Onay'], ['repair', 'Tamir'], ['test', 'Test'], ['shipped_back', 'Geri gitti']];
+async function yRma(){
+  const h = location.hash; await loadRma(); if (location.hash !== h) return;
+  const T = today(), N = Y_RMA.map(x => x[1]), at = r => r.status === 'approved' ? 0 : Y_RMA.findIndex(x => x[0] === r.status), A = (S.rmas || []).filter(rmaOpen).sort((a, b) => rmaLate(b) - rmaLate(a) || (a.requested_at || '').localeCompare(b.requested_at || ''));
+  shell('rma', yHead('RMA', 'Açık kayıtlar. Halka, ürünün şu an hangi adımda olduğunu gösterir.') + (S.rmaErr ? `<div class="empty">${esc(S.rmaErr)}</div>` : '') + `<div id="hat"><div class="hat">${yHd('Müşteri', N, i => A.filter(r => at(r) === i).length, 'Süre', 'Arıza')}${A.map(r => `<a class="hrow" href="#/rma/${r.id}"><span class="hname"><b>${esc(r.customer || r.customer_name || '—')}</b><span class="sub"><span class="mono">${esc(r.code)}</span>${r.product ? ' · ' + esc(prodName(r.product)) : ''}</span></span>${yLineOf(N, at(r), rmaLate(r))}<span class="hship">${r.shipped_back_at ? `Geri gönderildi<span class="sub">${fmtD(r.shipped_back_at)}</span>` : r.estimated_ready_at ? `${rmaLate(r) ? `<span class="late-txt">${days(r.estimated_ready_at, T)} gün gecikti</span>` : r.estimated_ready_at < T ? 'Tahmin tarihi geçti' : `${days(T, r.estimated_ready_at)} gün kaldı`}<span class="sub">Tahmin ${fmtD(r.estimated_ready_at)}</span>` : `${r.requested_at ? days(r.requested_at, T) + ' gündür açık' : ''}<span class="sub">Tahmin girilmemiş</span>`}</span><span class="hmat">${esc(r.failed_component || r.fault_reported || '')}</span></a>`).join('') || '<p class="tok">✓ Açık RMA yok.</p>'}</div></div>
+    <div class="hleg"><span><b class="hs-bitti">✓</b>Geçti</span><span><b class="hs-devam"></b>Şu an burada</span><span>Kapanan, taslak ve iptal kayıtlar Tablo görünümünde</span></div>`);
+}
+// Uygunsuzluklar: kapanışa giden adımlar
+const Y_NCR = [['acik', 'Açık'], ['inceleme', 'İnceleme'], ['aksiyon', 'Faaliyet'], ['dogrulama', 'Doğrulama'], ['kapali', 'Kapandı']];
+async function yNcr(){
+  const h = location.hash, { data, error } = await fetchAll(() => sb.from('ncr').select('*').order('id', { ascending:false })); if (location.hash !== h) return;
+  const T = today(), N = Y_NCR.map(x => x[1]), R = data || [], late = n => NCR_OPEN.includes(n.status) && n.action_due && !n.action_done_at && n.action_due < T, A = R.filter(n => NCR_OPEN.includes(n.status)).sort((a, b) => late(b) - late(a) || (a.opened_at || '').localeCompare(b.opened_at || '')), Z = R.filter(n => !NCR_OPEN.includes(n.status)).slice(0, 15); S.ncrOpen = A.length;
+  shell('uygunsuzluk', yHead('Uygunsuzluklar', 'Halka, kaydın hangi adımda beklediğini gösterir.', '<a class="btn primary" href="#/uygunsuzluk-yeni">Yeni kayıt</a>') + (error ? `<div class="empty">${esc(dbErr(error))}</div>` : `<div id="hat"><div class="hat">${yHd('Kayıt', N, i => R.filter(n => n.status === Y_NCR[i][0]).length, 'Termin', 'Sorumlu')}${A.map(n => `<a class="hrow" href="#/uygunsuzluk/${n.id}"><span class="hname"><b>${esc(n.title)}</b><span class="sub"><span class="mono">${esc(n.no)}</span>${n.severity ? ' · ' + esc(NCR_SEV[n.severity] || n.severity) : ''}</span></span>${yLineOf(N, Y_NCR.findIndex(x => x[0] === n.status), late(n))}<span class="hship">${late(n) ? `<span class="late-txt">${days(n.action_due, T)} gün gecikti</span>` : n.action_due ? fmtD(n.action_due) : '<span class="amber-txt">Termin yok</span>'}<span class="sub">${n.opened_at ? days(n.opened_at.slice(0, 10), T) + ' gündür açık' : ''}</span></span><span class="hmat">${esc(n.responsible || 'Seçilmedi')}</span></a>`).join('') || '<p class="tok">✓ Açık uygunsuzluk yok.</p>'}</div></div>
+    ${Z.length ? `<h2 class="mt">Kapanan ve iptal edilen</h2><div class="y-box">${Z.map(n => `<a class="y-ln" href="#/uygunsuzluk/${n.id}"><span class="hname"><b>${esc(n.title)}</b></span><span class="mono">${esc(n.no)}</span><span class="sub">${esc(NCR_ST[n.status] || n.status)}${n.closed_at ? ', ' + fmtD(n.closed_at.slice(0, 10)) : ''}</span></a>`).join('')}</div>` : ''}`));
+}
+// BOM: mevcut stokla ne üretebiliriz
+async function yBom(){
+  const h = location.hash, [, B] = await Promise.all([loadStock(true), yBuild()]); if (location.hash !== h) return;
+  const need = c => S.deals.filter(d => d.status === 'waiting').reduce((n, d) => n + (+(d.items || {})[c] || 0), 0), MX = 20, W = n => Math.min(n, MX) / MX * 80;
+  const row = b => { const x = (B || {})[b.id], nd = b.kind === 'product' && b.product_code ? need(b.product_code) : 0, n = x ? x.n : null, sh = n != null && nd > n;
+    return `<a class="y-sr" href="#/bom/${b.id}"><span class="hname"><b>${esc(b.name)}</b><span class="sub">${nd ? `Bekleyen siparişlerde ${fmtN(nd)} adet` : b.kind === 'product' ? 'Bekleyen sipariş yok' : (x ? x.lines : 0) + ' kalem'}</span></span>${n == null ? '<span class="sub">Hesaplanamıyor</span>' : yBar(W(n), `${fmtQ(n)} adet`, sh || !n, nd ? W(nd) : null)}<span>${n == null ? `<span class="sub">${x && x.lines ? 'Stok bilgisi yok' : 'BOM kalemi girilmemiş'}</span>` : `${sh ? `<span class="late-txt">${fmtN(nd - n)} adet için parça eksik</span>` : n ? '<span class="green-txt">Yapılabilir</span>' : `<span class="amber-txt">Şu an yapılamaz${x.zero > 1 ? `, ${x.zero} parça eksik` : ''}</span>`}<span class="sub">${n ? 'İlk biten' : 'Eksik'}: ${esc(x.part)}</span>`}</span></a>`; };
+  const val = b => { const x = (B || {})[b.id]; return x && x.n != null ? x.n : 1e9; }, grp = (k, t) => { const L = (S.boms || []).filter(b => b.kind === k && b.status !== 'iptal').sort((a, b) => val(a) - val(b) || a.name.localeCompare(b.name, 'tr')); return L.length ? `<h2 class="mt">${t}</h2><div class="y-box">${L.map(row).join('')}</div>` : ''; };
+  shell('bom', yHead('Ne üretebiliriz?', 'Eldeki parçayla her üründen kaç adet çıkar ve ilk hangi parça biter.', canStock() ? '<a class="btn primary" href="#/bom-yeni">Yeni proje BOM\'u</a>' : '') + (B ? '' : '<div class="empty">BOM kalemleri okunamadı.</div>') + grp('product', 'Ürünler') + grp('project', 'Proje BOM\'ları') + grp('pcb', 'PCB dizgi listeleri')
+    + '<div class="hleg"><span><b class="y-dash"></b>Bekleyen siparişlerin ihtiyacı</span><span>Çubuk 20 adette dolar. Ortak parçalar her üründe ayrı sayılır.</span></div>');
+}
+// Stok: alt sınıra göre seviye
+const yStk = { m:{ q:'', f:'low' }, e:{ q:'', f:'low' } };
+async function yStock(g){
+  g = g === 'e' ? 'e' : 'm'; const h = location.hash, G = STK_GRP[g], st = yStk[g]; await loadStock(true); if (location.hash !== h) return;
+  const all = (S.items || []).filter(i => grpOfCat(i.category) === g), low = all.filter(lowStock), r = i => +i.min_qty > 0 ? +i.qty / +i.min_qty : +i.qty > 0 ? 9 : -1;
+  shell(G.key, yHead(G.title, 'Kesikli çizgi alt sınır. En kritik parça en üstte.', canStock() ? `<a class="btn" href="#/${G.upd}">Sayım / giriş-çıkış</a>` : '') + yStats([[low.length, 'Kritik ya da biten parça', low.length], [all.filter(i => i.qty != null && +i.qty <= 0).length, 'Stokta hiç yok'], [all.length, 'Toplam parça']])
+    + `<div class="toolbar noprint"><input type="search" id="ysq" value="${esc(st.q)}" placeholder="Parça adı, kod ya da raf" aria-label="Parça ara"><div class="seg">${[['low', 'Kritik'], ['all', 'Hepsi']].map(([k, l]) => `<button type="button" data-yf="${k}" class="${st.f === k ? 'on' : ''}" aria-pressed="${st.f === k}">${l}</button>`).join('')}</div><span class="sub" id="ysn"></span></div><div class="y-box" id="ysl"></div><div class="hleg"><span><b class="y-dash"></b>Alt sınır</span><span>Çubuk, alt sınırın üç katında dolar</span></div>`);
+  const draw = () => { const w = gsFold(st.q).split(/\s+/).filter(Boolean), L = (st.f === 'low' && !w.length ? low : all).filter(i => { const s = gsFold([i.name, i.code, i.location].join(' ')); return w.every(x => s.includes(x)); }).sort((a, b) => r(a) - r(b) || a.name.localeCompare(b.name, 'tr')), M = L.slice(0, 80);
+    q('#ysn').textContent = L.length > M.length ? `${L.length} parçadan ilk ${M.length} tanesi` : `${L.length} parça`;
+    q('#ysl').innerHTML = M.map(i => { const m = +i.min_qty || 0, n = i.qty == null ? null : +i.qty, x = lowStock(i); return `<div class="y-sr"><a class="hname" href="#/stok/${i.id}"><b>${esc(i.name)}</b><span class="sub">${esc([i.code, i.location && 'Raf ' + i.location].filter(Boolean).join(' · '))}</span></a>${n == null ? '<span class="sub">Miktar girilmemiş</span>' : yBar(m ? Math.min(Math.max(n, 0) / m / 3, 1) * 78 : n > 0 ? 78 : 0, `${fmtQ(n)} ${esc(i.unit || '')}`, x, m ? 26 : null)}<span class="y-act">${x ? `<span class="late-txt">${m > n ? `${fmtQ(m - n)} eksik` : 'Bitti'}</span><a href="#/alim-yeni/i${i.id}">Alım talebi aç</a>` : `<span class="sub">${m ? 'Alt sınır ' + fmtQ(m) : 'Alt sınır yok'}</span>`}</span></div>`; }).join('') || `<p class="tok">${w.length ? 'Eşleşen parça yok.' : '✓ Kritik parça yok.'}</p>`; };
+  draw(); q('#ysq').oninput = e => { st.q = e.target.value; draw(); }; qa('[data-yf]').forEach(b => b.onclick = () => { st.f = b.dataset.yf; qa('[data-yf]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); draw(); });
 }
 
 // Üretim panosu: üretimdeki siparişler, şu an bulundukları aşamaya göre sütunlarda
 const boardState = { mine:false };
 async function viewBoard(){
   await loadStages();
+  if (yeni() && boardView() !== 'pano') return boardView() === 'takvim' ? viewHatCal() : viewHat();
   const T = today(), due = d => d.planned_ship_date || d.requested_ship_date;
   const deps = myDeps(), st = boardState;
   const prod = S.deals.filter(d => d.status === 'production').sort((a, b) => (due(a) || '9999').localeCompare(due(b) || '9999'));
@@ -1594,10 +1839,10 @@ async function viewBoard(){
       <div class="bc-meta">${due(d) ? `<span class="${due(d) < T ? 'late-txt' : ''}">İstenen sevk ${fmtD(due(d))}</span>` : '<span class="sub">sevk tarihi yok</span>'}</div></article>`;
   const showWait = !st.mine || !deps.length;
   shell('uretim-pano', `<div class="pagehead"><div><h1>Üretim panosu</h1><p class="lede">Üretimdeki ${prod.length} sipariş, şu an bulundukları aşamaya göre; en solda üretime alınmayı bekleyen ${wait.length} sipariş. Her bölüm kendi sütunundaki siparişi ilerletir; "Bitti" deyince sipariş bir sonraki bölüme geçer. Sıralama: sevk tarihi en yakın üstte.</p></div></div>
-    ${deps.length ? `<div class="toolbar"><div class="seg"><button data-bm="0" class="${st.mine ? '' : 'on'}">Tüm aşamalar</button><button data-bm="1" class="${st.mine ? 'on' : ''}">Benim bölümüm (${deps.map(stgName).join(', ')})</button></div></div>` : ''}
+    ${yeni() ? `<div class="toolbar noprint">${boardTabs()}${boardDeps()}</div>` : deps.length ? `<div class="toolbar"><div class="seg"><button data-bm="0" class="${st.mine ? '' : 'on'}">Tüm aşamalar</button><button data-bm="1" class="${st.mine ? 'on' : ''}">Benim bölümüm (${deps.map(stgName).join(', ')})</button></div></div>` : ''}
     <div class="pboard" style="--bcols:${show.length + (showWait ? 1 : 0)}">${showWait ? `<section class="bcol bwait"><header><h2>Bekleyen</h2><span class="tcount">${wait.length}</span></header>${wait.length ? wait.map(waitCard).join('') : '<p class="tok">✓ Üretime alınmayı bekleyen sipariş yok.</p>'}</section>` : ''}${show.map(([k, n, ds]) => `<section class="bcol${deps.includes(k) ? ' mine' : ''}"><header><h2>${n}</h2><span class="tcount">${ds.length}</span></header>
       ${ds.length ? ds.map(d => card(d, k)).join('') : '<p class="tok">✓ Bu aşamada bekleyen sipariş yok.</p>'}</section>`).join('')}</div>`);
-  qa('[data-bm]').forEach(b => b.onclick = () => { st.mine = b.dataset.bm === '1'; viewBoard(); });
+  boardBind();
   qa('.bcard').forEach(el => { const d = S.deals.find(x => x.id === +el.dataset.bid); bindStgActions(el, d, () => viewBoard()); });
 }
 
@@ -2696,6 +2941,7 @@ async function runRefresh(btn){
   await loadSupport(); viewSupport();
 }
 async function viewSupport(){
+  if (yOn('support')) return ySupport();
   if (!S.tickets) await loadSupport();
   await people();
   const s = supState;
@@ -3116,6 +3362,7 @@ function avgRepairDays(product){
 }
 
 async function viewRma(){
+  if (yOn('rma')) return yRma();
   await loadRma();
   const R = S.rmas, s = rmaState;
   const tabs = { open:'Açık', atus:'Ürün bizde', late:'Gecikenler', closed:'Kapanan', draft:'Taslaklar', all:'Tümü' };
@@ -3732,6 +3979,7 @@ const grpOfCat = c => STK_GRP.e.cats.includes(c) ? 'e' : 'm';
 const critical = i => i.qty != null && i.min_qty != null && +i.qty < +i.min_qty;
 const stkStates = { m:{ cat:'all', q:'', bom:'', only:'' }, e:{ cat:'all', q:'', bom:'', only:'' } };
 async function viewStock(g){
+  if (yOn(g === 'e' ? 'elektronik-stok' : 'mekanik-stok')) return yStock(g);
   g = g === 'e' ? 'e' : 'm';
   const G = STK_GRP[g], s = stkStates[g];
   await loadStock(true);
@@ -3984,6 +4232,7 @@ function bomBuildable(lines){
   return all.length ? Math.max(0, Math.min(...all)) : null;
 }
 async function viewBomList(sec){
+  if (!sec && yOn('bom')) return yBom();
   await loadStock(true);
   const L = (await sb.from('v_bom_lines').select('bom_id,qty_per,stock_qty,alt_group,price,item_id,pcb_board_id').range(0, 9999)).data || [];
   const by = {}; L.forEach(l => (by[l.bom_id] = by[l.bom_id] || []).push(l));
@@ -5605,6 +5854,7 @@ async function ncrPreset(arg){
 
 const ncrState = { st:'open', q:'', p:'' };
 async function viewNcrList(){
+  if (yOn('uygunsuzluk')) return yNcr();
   const [{ data, error }] = await Promise.all([fetchAll(() => sb.from('ncr').select('*').order('id', { ascending:false })), loadStock(), kysPNames()]);
   const R = data || [], T = today(), late = n => NCR_OPEN.includes(n.status) && n.action_due && !n.action_done_at && n.action_due < T, st = ncrState;
   S.ncrOpen = R.filter(n => NCR_OPEN.includes(n.status)).length;

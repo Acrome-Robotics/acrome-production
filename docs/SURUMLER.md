@@ -49,4 +49,5 @@ index.html'deki `?v=` değeri her varlık değişikliğinde commit kancası tara
 | 202612222245 | 22.12.2026 22:45 | Kalite kayıtlarında silme yerine iptal + gerekçe (kalıcı silme yalnız Yönetici); tedarikçi kartında tedarik türü: alt yüklenici, mal, hizmet, online alım (SQL canlıda, geri alma dosyasıyla) |
 | 202612230014 | 23.12.2026 00:14 | Geri bildirim istekleri: panoda bekleyen siparişler, talep durumu listeden, siparişe PO ve eğitime sertifika dosyası, tedarikçide kalite belgesi süzgeci, üst çubukta geri bildirim bağlantısı (SQL canlıda, geri alma dosyasıyla) |
 | 202612230020 | 22.12.2026 22:06 | Sol menünün başında "Menüde ara": yazdıkça menü satırları süzülür (Türkçe harf, bölüm adı, birden çok kelime), Enter ilk satırı açar, Esc temizler; bulunamazsa yazılan üst çubuktaki kayıt aramasına taşınır |
-| 202612230301 | 23.12.2026 03:01 | (bu commit; mesajı bir sonraki commit'te yazılır) |
+| 202612230301 | 23.12.2026 03:01 | Dış izleyici (kalite) rolü: Acrome dışından kalite yetkilisi yalnız genel kalite dokümanlarını, boş formları ve kendisine seçilen projenin belgeleriyle form kayıtlarını salt okunur görür; çıktıda damga. Kullanıcılar sayfasında rol + proje seçimi (SQL canlıda, geri alma dosyasıyla) |
+| 202612230318 | 23.12.2026 03:18 | (bu commit; mesajı bir sonraki commit'te yazılır) |
