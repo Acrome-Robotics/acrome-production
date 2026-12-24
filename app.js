@@ -2981,7 +2981,7 @@ const ago = ts => {
   return d <= 0 ? 'bugün' : d === 1 ? 'dün' : d < 30 ? d + ' gün önce' : d < 365 ? Math.floor(d/30) + ' ay önce' : Math.floor(d/365) + ' yıl önce';
 };
 const fmtDT = ts => ts ? new Date(ts).toLocaleString('tr-TR', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
-const daysSince = ts => ts ? Math.floor((Date.now() - new Date(ts)) / 864e5) : null;
+const daysSince = ts => ts ? days(localYmd(ts), today()) : null;
 // bekleme uyarısı: bizde ise müşteri mesajından beri, müşterideyse bizim cevaptan beri
 function supWait(t){
   if (t.status === 'new' || t.status === 'ours') {
